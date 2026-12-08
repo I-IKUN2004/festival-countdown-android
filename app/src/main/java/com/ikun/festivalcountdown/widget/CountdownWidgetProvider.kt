@@ -141,13 +141,23 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_days, "—")
                 views.setTextViewText(R.id.widget_date, "添加一个节日或纪念日")
                 views.setTextViewText(R.id.widget_elements, "")
+                views.setTextViewText(R.id.widget_badge, "")
             } else {
                 val days = ChronoUnit.DAYS.between(today, hero.date)
                 views.setInt(R.id.widget_root, "setBackgroundColor", Color.parseColor(hero.theme.bg))
                 views.setTextViewText(
                     R.id.widget_title,
-                    if (config.style == STYLE_SPECIFIC) "指定倒计时" else if (hero.key in pins) "置顶倒计时" else "下一个节日",
+                    if (config.style == STYLE_SPECIFIC) "指定倒计时 · ${hero.category.label}" else if (hero.key in pins) "置顶倒计时 · ${hero.category.label}" else "下一个节日 · ${hero.category.label}",
                 )
+                views.setTextViewText(
+                    R.id.widget_badge,
+                    when (days) {
+                        0L -> "就是今天"
+                        1L -> "明天"
+                        else -> "还有 $days 天"
+                    },
+                )
+                views.setInt(R.id.widget_badge, "setBackgroundColor", Color.parseColor(hero.theme.accent))
                 views.setTextViewText(R.id.widget_name, hero.name)
                 views.setTextColor(R.id.widget_name, Color.parseColor(hero.theme.accent))
                 views.setTextViewText(R.id.widget_days, days.toString())

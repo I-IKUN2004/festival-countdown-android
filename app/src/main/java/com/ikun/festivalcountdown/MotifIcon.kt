@@ -254,16 +254,36 @@ fun SceneIllustration(motif: String, accent: Color, accent2: Color, bg: Color, m
             drawCircle(accent2.copy(alpha = 0.35f), radius = 4f, center = Offset(x, y))
         }
         when (motif) {
-            "snow" -> { // 盘中饺子 + 雪花
-                val r = h * 0.28f
-                drawArc(color = accent.copy(alpha = 0.9f), startAngle = 180f, sweepAngle = 180f, useCenter = false,
-                    topLeft = Offset(w * 0.32f, h * 0.42f), size = androidx.compose.ui.geometry.Size(r * 1.6f, r),
-                    style = Stroke(width = 6f, cap = StrokeCap.Round))
-                drawArc(color = accent.copy(alpha = 0.9f), startAngle = 180f, sweepAngle = 180f, useCenter = false,
-                    topLeft = Offset(w * 0.55f, h * 0.42f), size = androidx.compose.ui.geometry.Size(r * 1.6f, r),
-                    style = Stroke(width = 6f, cap = StrokeCap.Round))
-                drawLine(accent2, Offset(w * 0.82f, h * 0.15f), Offset(w * 0.92f, h * 0.35f), strokeWidth = 5f, cap = StrokeCap.Round)
-                drawLine(accent2, Offset(w * 0.92f, h * 0.15f), Offset(w * 0.82f, h * 0.35f), strokeWidth = 5f, cap = StrokeCap.Round)
+            "snow" -> { // 盘中饺子 + 雪花 + 热气（对标空间的冬至场景插画）
+                fun flake(cx: Float, cy: Float, r: Float) {
+                    for (i in 0 until 6) {
+                        val a = Math.PI * i / 3.0
+                        drawLine(accent2, Offset(cx, cy),
+                            Offset(cx + cos(a).toFloat() * r, cy + sin(a).toFloat() * r),
+                            strokeWidth = 4f, cap = StrokeCap.Round)
+                    }
+                }
+                flake(w * 0.14f, h * 0.22f, h * 0.13f)
+                flake(w * 0.88f, h * 0.18f, h * 0.10f)
+                flake(w * 0.68f, h * 0.12f, h * 0.07f)
+                // 热气：三条竖线
+                for (i in 0..2) {
+                    val x = w * (0.38f + 0.14f * i)
+                    drawLine(accent2.copy(alpha = 0.6f), Offset(x, h * 0.28f), Offset(x, h * 0.44f),
+                        strokeWidth = 5f, cap = StrokeCap.Round)
+                }
+                // 盘子
+                drawOval(color = accent.copy(alpha = 0.25f),
+                    topLeft = Offset(w * 0.18f, h * 0.68f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.20f))
+                // 三个饺子（半圆）
+                for (i in 0..2) {
+                    val dx = w * (0.30f + 0.17f * i)
+                    drawArc(color = accent, startAngle = 180f, sweepAngle = 180f, useCenter = false,
+                        topLeft = Offset(dx, h * 0.46f),
+                        size = androidx.compose.ui.geometry.Size(w * 0.15f, h * 0.30f),
+                        style = Stroke(width = 6f, cap = StrokeCap.Round))
+                }
             }
             "moon", "mooncake" -> {
                 drawCircle(accent2.copy(alpha = 0.8f), radius = h * 0.32f, center = Offset(w * 0.78f, h * 0.42f))

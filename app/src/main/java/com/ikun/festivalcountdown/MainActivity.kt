@@ -565,7 +565,7 @@ fun HeroCard(hero: UiEntry, now: LocalDateTime, pinned: Boolean, onTogglePin: ()
         colors = CardDefaults.cardColors(containerColor = surface),
         shape = RoundedCornerShape(24.dp),
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("下一个节日 · ${hero.category.label}", color = Color.Gray, fontSize = 13.sp)
                 Spacer(Modifier.weight(1f))
@@ -585,14 +585,15 @@ fun HeroCard(hero: UiEntry, now: LocalDateTime, pinned: Boolean, onTogglePin: ()
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MotifIcon(hero.motif, accent, 56.dp)
-                Spacer(Modifier.width(12.dp))
+                MotifIcon(hero.motif, accent, 44.dp)
+                Spacer(Modifier.width(10.dp))
                 Text(
                     hero.name,
-                    fontSize = 48.sp,
+                    fontSize = 40.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Serif,
                     color = accent,
+                    maxLines = 1,
                 )
             }
             Text(
@@ -625,7 +626,7 @@ fun HeroCard(hero: UiEntry, now: LocalDateTime, pinned: Boolean, onTogglePin: ()
             )
             // 四格倒计时，每格带金色顶边
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((num, label) in listOf(d to "天", h to "时", m to "分", s to "秒")) {
+                for ((num, label) in listOf(d to "天", h to "小时", m to "分钟", s to "秒")) {
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -644,9 +645,10 @@ fun HeroCard(hero: UiEntry, now: LocalDateTime, pinned: Boolean, onTogglePin: ()
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onTogglePin,
+                    modifier = Modifier.fillMaxWidth(),
                     border = if (pinned) null else BorderStroke(1.dp, accent),
                     colors = if (pinned) ButtonDefaults.outlinedButtonColors(
                         containerColor = accent, contentColor = Color.White,
@@ -654,15 +656,16 @@ fun HeroCard(hero: UiEntry, now: LocalDateTime, pinned: Boolean, onTogglePin: ()
                         containerColor = Color.White, contentColor = accent,
                     ),
                     shape = RoundedCornerShape(24.dp),
-                ) { Text(if (pinned) "已置顶" else "置顶这个节日") }
+                ) { Text(if (pinned) "已置顶" else "置顶这个节日", maxLines = 1) }
                 Button(
                     onClick = onShare,
+                    modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = accent),
                     shape = RoundedCornerShape(24.dp),
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
-                    Text("生成分享卡片")
+                    Text("生成分享卡片", maxLines = 1)
                 }
             }
         }
