@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
@@ -310,89 +309,90 @@ fun SceneIllustration(motif: String, accent: Color, accent2: Color, bg: Color, m
             }
         }
         when (motif) {
-            "snow" -> { // 冬至：原样照抄空间 decor.tsx 的 dongzhi 场景（340×230 虚拟画布）
-                val sc = w / 340f
+            "snow" -> { // 冬至：照抄空间 decor.tsx 的 dongzhi 场景，直接算像素坐标画，绝不用 withTransform
+                val sx = w / 340f; val sy = h / 230f
+                fun X(x: Float) = x * sx
+                fun Y(y: Float) = y * sy
                 fun rot(x: Float, y: Float, deg: Float): Offset {
                     val a = Math.toRadians(deg.toDouble())
                     val c = cos(a).toFloat(); val sn = sin(a).toFloat()
                     return Offset(x * c - y * sn, x * sn + y * c)
                 }
-                withTransform({ scale(sc, sc) }) {
-                    // 山丘
-                    val hill1 = Path().apply {
-                        moveTo(0f, 196f); quadraticBezierTo(70f, 138f, 150f, 182f)
-                        quadraticBezierTo(230f, 226f, 340f, 176f)
-                        lineTo(340f, 230f); lineTo(0f, 230f); close()
-                    }
-                    drawPath(hill1, Color(0xFFA8C8E0).copy(alpha = 0.4f))
-                    val hill2 = Path().apply {
-                        moveTo(0f, 214f); quadraticBezierTo(90f, 168f, 190f, 202f)
-                        quadraticBezierTo(290f, 236f, 340f, 200f)
-                        lineTo(340f, 230f); lineTo(0f, 230f); close()
-                    }
-                    drawPath(hill2, Color(0xFF7FB3D5).copy(alpha = 0.45f))
-                    // 雪花：3 条直径 + 两端折角，线宽 3
-                    fun sceneFlake(fx: Float, fy: Float, fs: Float, col: Color, alpha: Float = 0.9f) {
-                        for (deg in listOf(0f, 60f, 120f)) {
-                            val p1 = rot(0f, -16f, deg); val p2 = rot(0f, 16f, deg)
-                            drawLine(col.copy(alpha = alpha),
-                                Offset(fx + p1.x * fs, fy + p1.y * fs), Offset(fx + p2.x * fs, fy + p2.y * fs),
-                                strokeWidth = 3f, cap = StrokeCap.Round)
-                            for (e in listOf(-1f, 1f)) {
-                                val a1 = rot(-6f, e * 11f, deg); val a2 = rot(0f, e * 6f, deg); val a3 = rot(6f, e * 11f, deg)
-                                val chev = Path().apply {
-                                    moveTo(fx + a1.x * fs, fy + a1.y * fs)
-                                    lineTo(fx + a2.x * fs, fy + a2.y * fs)
-                                    lineTo(fx + a3.x * fs, fy + a3.y * fs)
-                                }
-                                drawPath(chev, col.copy(alpha = alpha), style = Stroke(width = 3f, cap = StrokeCap.Round))
+                // 山丘
+                val hill1 = Path().apply {
+                    moveTo(X(0f), Y(196f)); quadraticBezierTo(X(70f), Y(138f), X(150f), Y(182f))
+                    quadraticBezierTo(X(230f), Y(226f), X(340f), Y(176f))
+                    lineTo(X(340f), Y(230f)); lineTo(X(0f), Y(230f)); close()
+                }
+                drawPath(hill1, Color(0xFFA8C8E0).copy(alpha = 0.4f))
+                val hill2 = Path().apply {
+                    moveTo(X(0f), Y(214f)); quadraticBezierTo(X(90f), Y(168f), X(190f), Y(202f))
+                    quadraticBezierTo(X(290f), Y(236f), X(340f), Y(200f))
+                    lineTo(X(340f), Y(230f)); lineTo(X(0f), Y(230f)); close()
+                }
+                drawPath(hill2, Color(0xFF7FB3D5).copy(alpha = 0.45f))
+                // 雪花：3 条直径 + 两端折角
+                fun sceneFlake(fx: Float, fy: Float, fs: Float, col: Color, alpha: Float = 0.9f) {
+                    for (deg in listOf(0f, 60f, 120f)) {
+                        val p1 = rot(0f, -16f, deg); val p2 = rot(0f, 16f, deg)
+                        drawLine(col.copy(alpha = alpha),
+                            Offset(X(fx) + p1.x * fs * sx, Y(fy) + p1.y * fs * sy),
+                            Offset(X(fx) + p2.x * fs * sx, Y(fy) + p2.y * fs * sy),
+                            strokeWidth = 3f * sx, cap = StrokeCap.Round)
+                        for (e in listOf(-1f, 1f)) {
+                            val a1 = rot(-6f, e * 11f, deg); val a2 = rot(0f, e * 6f, deg); val a3 = rot(6f, e * 11f, deg)
+                            val chev = Path().apply {
+                                moveTo(X(fx) + a1.x * fs * sx, Y(fy) + a1.y * fs * sy)
+                                lineTo(X(fx) + a2.x * fs * sx, Y(fy) + a2.y * fs * sy)
+                                lineTo(X(fx) + a3.x * fs * sx, Y(fy) + a3.y * fs * sy)
                             }
+                            drawPath(chev, col.copy(alpha = alpha), style = Stroke(width = 3f * sx, cap = StrokeCap.Round))
                         }
                     }
-                    sceneFlake(54f, 52f, 1.05f, Color(0xFF7FB3D5))
-                    sceneFlake(292f, 46f, 0.9f, Color(0xFF7FB3D5))
-                    sceneFlake(170f, 34f, 0.7f, Color(0xFFA8C8E0))
-                    sceneFlake(96f, 116f, 0.62f, Color(0xFF7FB3D5), 0.75f)
-                    sceneFlake(248f, 112f, 0.62f, Color(0xFFA8C8E0), 0.75f)
-                    // 盘子：椭圆 cx170 cy192 rx102 ry19，白底 + #a8c8e0 描边
-                    drawOval(color = Color.White, topLeft = Offset(68f, 173f),
-                        size = androidx.compose.ui.geometry.Size(204f, 38f))
-                    drawOval(color = Color(0xFFA8C8E0), topLeft = Offset(68f, 173f),
-                        size = androidx.compose.ui.geometry.Size(204f, 38f),
-                        style = Stroke(width = 3f))
-                    // 饺子 DumplingShape：本体半椭圆 + 5 道褶弧
-                    fun dumpling(dx0: Float, dy0: Float, ds: Float, c2: Color) {
-                        withTransform({ translate(dx0, dy0); scale(ds, ds) }) {
-                            val body = Path().apply {
-                                moveTo(-34f, 14f)
-                                arcTo(androidx.compose.ui.geometry.Rect(-36f, -16f, 36f, 44f), 180f, 180f, false)
-                                quadraticBezierTo(0f, 24f, -34f, 14f); close()
-                            }
-                            drawPath(body, Color.White)
-                            drawPath(body, c2, style = Stroke(width = 2.5f))
-                            for (dx in listOf(-22f, -11f, 0f, 11f, 22f)) {
-                                val y = -12f + kotlin.math.abs(dx) * 0.32f
-                                val pleat = Path().apply {
-                                    moveTo(dx - 5f, y); quadraticBezierTo(dx, y - 8f, dx + 5f, y)
-                                }
-                                drawPath(pleat, c2, style = Stroke(width = 2.6f, cap = StrokeCap.Round))
-                            }
+                }
+                sceneFlake(54f, 52f, 1.05f, Color(0xFF7FB3D5))
+                sceneFlake(292f, 46f, 0.9f, Color(0xFF7FB3D5))
+                sceneFlake(170f, 34f, 0.7f, Color(0xFFA8C8E0))
+                sceneFlake(96f, 116f, 0.62f, Color(0xFF7FB3D5), 0.75f)
+                sceneFlake(248f, 112f, 0.62f, Color(0xFFA8C8E0), 0.75f)
+                // 盘子：椭圆 cx170 cy192 rx102 ry19
+                drawOval(color = Color.White, topLeft = Offset(X(68f), Y(173f)),
+                    size = androidx.compose.ui.geometry.Size(X(204f), Y(38f)))
+                drawOval(color = Color(0xFFA8C8E0), topLeft = Offset(X(68f), Y(173f)),
+                    size = androidx.compose.ui.geometry.Size(X(204f), Y(38f)),
+                    style = Stroke(width = 3f * sx))
+                // 饺子 DumplingShape：本体半椭圆 + 5 道褶弧
+                fun dumpling(dx0: Float, dy0: Float, ds: Float, c2: Color) {
+                    val ox = X(dx0); val oy = Y(dy0)
+                    val body = Path().apply {
+                        moveTo(ox - 34f * ds * sx, oy + 14f * ds * sy)
+                        arcTo(androidx.compose.ui.geometry.Rect(ox - 36f * ds * sx, oy - 16f * ds * sy, ox + 36f * ds * sx, oy + 44f * ds * sy), 180f, 180f, false)
+                        quadraticBezierTo(ox, oy + 24f * ds * sy, ox - 34f * ds * sx, oy + 14f * ds * sy); close()
+                    }
+                    drawPath(body, Color.White)
+                    drawPath(body, c2, style = Stroke(width = 2.5f * sx))
+                    for (dx in listOf(-22f, -11f, 0f, 11f, 22f)) {
+                        val y = -12f + kotlin.math.abs(dx) * 0.32f
+                        val pleat = Path().apply {
+                            moveTo(ox + (dx - 5f) * ds * sx, oy + y * ds * sy)
+                            quadraticBezierTo(ox + dx * ds * sx, oy + (y - 8f) * ds * sy, ox + (dx + 5f) * ds * sx, oy + y * ds * sy)
                         }
+                        drawPath(pleat, c2, style = Stroke(width = 2.6f * sx, cap = StrokeCap.Round))
                     }
-                    dumpling(116f, 176f, 1.02f, Color(0xFF7FB3D5))
-                    dumpling(172f, 164f, 1.18f, Color(0xFF5B93B8))
-                    dumpling(228f, 176f, 1.02f, Color(0xFF7FB3D5))
-                    // 热气：三条 S 形曲线
-                    val steam = Path().apply {
-                        moveTo(128f, 118f); cubicTo(124f, 106f, 132f, 102f, 128f, 90f)
-                        moveTo(172f, 110f); cubicTo(168f, 98f, 176f, 94f, 172f, 82f)
-                        moveTo(216f, 118f); cubicTo(212f, 106f, 220f, 102f, 216f, 90f)
-                    }
-                    drawPath(steam, Color(0xFF7FB3D5).copy(alpha = 0.8f), style = Stroke(width = 4f, cap = StrokeCap.Round))
-                    // 圆点
-                    for ((dx, dy, da) in listOf(Triple(36f, 150f, 0.55f), Triple(312f, 146f, 0.75f), Triple(140f, 64f, 0.95f), Triple(214f, 58f, 0.55f))) {
-                        drawCircle(Color(0xFFA8C8E0).copy(alpha = da), radius = 3f, center = Offset(dx, dy))
-                    }
+                }
+                dumpling(116f, 176f, 1.02f, Color(0xFF7FB3D5))
+                dumpling(172f, 164f, 1.18f, Color(0xFF5B93B8))
+                dumpling(228f, 176f, 1.02f, Color(0xFF7FB3D5))
+                // 热气：三条 S 形曲线
+                val steam = Path().apply {
+                    moveTo(X(128f), Y(118f)); cubicTo(X(124f), Y(106f), X(132f), Y(102f), X(128f), Y(90f))
+                    moveTo(X(172f), Y(110f)); cubicTo(X(168f), Y(98f), X(176f), Y(94f), X(172f), Y(82f))
+                    moveTo(X(216f), Y(118f)); cubicTo(X(212f), Y(106f), X(220f), Y(102f), X(216f), Y(90f))
+                }
+                drawPath(steam, Color(0xFF7FB3D5).copy(alpha = 0.8f), style = Stroke(width = 4f * sx, cap = StrokeCap.Round))
+                // 圆点
+                for ((dx, dy, da) in listOf(Triple(36f, 150f, 0.55f), Triple(312f, 146f, 0.75f), Triple(140f, 64f, 0.95f), Triple(214f, 58f, 0.55f))) {
+                    drawCircle(Color(0xFFA8C8E0).copy(alpha = da), radius = 3f * sx, center = Offset(X(dx), Y(dy)))
                 }
             }
             "dumpling", "bowl", "tangyuan" -> { // 饺子 / 碗 / 汤圆：半圆 + 波浪边
