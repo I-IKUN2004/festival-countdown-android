@@ -50,6 +50,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -76,6 +77,8 @@ import com.ikun.festivalcountdown.data.reminderText
 import com.ikun.festivalcountdown.data.themeFor
 import com.ikun.festivalcountdown.data.upcomingFestivals
 import com.ikun.festivalcountdown.widget.CountdownWidgetProvider
+import com.ikun.festivalcountdown.widget.ComponentCenterScreen
+import com.ikun.festivalcountdown.sync.CloudSyncScreen
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -195,6 +198,14 @@ fun FestivalApp() {
                 refreshAll()
             },
             onRefresh = { refreshAll() },
+            onOpenWidgets = { screen = Screen.WidgetCenter },
+            onOpenSync = { screen = Screen.CloudSync },
+        )
+        is Screen.WidgetCenter -> ComponentCenterScreen(onBack = { screen = Screen.List })
+        is Screen.CloudSync -> CloudSyncScreen(
+            store = store,
+            onBack = { screen = Screen.List },
+            onSynced = { refreshAll() },
         )
         is Screen.Detail -> {
             val e = selected
@@ -236,6 +247,8 @@ sealed class Screen {
     object List : Screen()
     object Detail : Screen()
     object Edit : Screen()
+    object WidgetCenter : Screen()
+    object CloudSync : Screen()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -250,6 +263,8 @@ fun ListScreen(
     onAdd: () -> Unit,
     onTogglePin: (String) -> Unit,
     onRefresh: () -> Unit,
+    onOpenWidgets: () -> Unit,
+    onOpenSync: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf<String?>(null) }
@@ -264,6 +279,10 @@ fun ListScreen(
         topBar = {
             TopAppBar(
                 title = { Text("🎉 节日倒计时", fontWeight = FontWeight.Bold) },
+                actions = {
+                    TextButton(onClick = onOpenWidgets) { Text("组件") }
+                    TextButton(onClick = onOpenSync) { Text("云同步") }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = hero?.let { hex(it.themeBg) } ?: Color.White,
                 ),

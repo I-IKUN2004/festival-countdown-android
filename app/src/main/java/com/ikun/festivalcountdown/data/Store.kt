@@ -7,8 +7,8 @@ import org.json.JSONObject
 import java.time.LocalDate
 
 /**
- * 本地存储：SharedPreferences + JSON。所有数据只存在手机上，
- * 不上传、不联网。倒计时、小组件、提醒都读这份本地数据。
+ * 本地存储：SharedPreferences + JSON。倒计时、小组件、提醒都读本机数据；
+ * 只有用户主动同步时，才会把本地备份加密后交给云端。
  */
 data class CustomCountdown(
     val id: Long,
@@ -56,6 +56,64 @@ data class CustomCountdown(
 class Store(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("festival_countdown", Context.MODE_PRIVATE)
+
+
+    /**
+     * 导出 APP 自己使用的本地偏好数据。桌面组件配置与云同步连接信息不包含在内。
+     * StringSet 会转成 JSON 数组，导入时再恢复成 Set。
+     */
+    fun exportBackup(): JSONObject {
+        val values = JSONObject()
+        prefs.all.forEach { (key, value) ->
+            when (value) {
+                is String -> values.put(key, value)
+                is Boolean -> values.put(key, value)
+                is Int -> values.put(key, value)
+                is Long -> values.put(key, value)
+                is Float -> values.put(key, value.toDouble())
+                is Set<*> -> {
+                    val array = JSONArray()
+                    value.filterIsInstance<String>().forEach { array.put(it) }
+                    values.put(key, array)
+                }
+            }
+        }
+        return JSONObject()
+            .put("schemaVersion", 1)
+            .put("exportedAt", System.currentTimeMillis())
+            .put("values", values)
+    }
+
+    /** 只接受本 APP 的数据键，防止远端备份写入无关 SharedPreferences 项。 */
+    fun importBackup(backup: JSONObject) {
+        require(backup.optInt("schemaVersion", -1) == 1) { "备份版本不受支持" }
+        val values = backup.optJSONObject("values") ?: throw IllegalArgumentException("备份内容不完整")
+        val editor = prefs.edit().clear()
+        val allowed = values.keys()
+        while (allowed.hasNext()) {
+            val key = allowed.next()
+            if (key != "customs" && key != "pins" &&
+                key != "remind_3" && key != "remind_1" &&
+                !key.startsWith("checklist:") && !key.startsWith("extra_checklist:")) continue
+            val value = values.opt(key) ?: continue
+            when (value) {
+                is String -> editor.putString(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Double -> editor.putFloat(key, value.toFloat())
+                is JSONArray -> {
+                    val items = linkedSetOf<String>()
+                    for (i in 0 until value.length()) {
+                        val item = value.optString(i)
+                        if (item.isNotBlank()) items.add(item)
+                    }
+                    editor.putStringSet(key, items)
+                }
+            }
+        }
+        editor.apply()
+    }
 
     // ---- 自定义倒计时 ----
     fun loadCustoms(): List<CustomCountdown> {

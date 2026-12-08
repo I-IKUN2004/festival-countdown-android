@@ -3,11 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-      核心倒计时和小组件完全离线工作，不需要联网：
-      本应用不申请 INTERNET 权限。倒计时用手机自己的时间
-      (System.currentTimeMillis / LocalDate) 在本机算出，
-      小组件每天 0 点由 AlarmManager 在本机触发更新。
+      节日倒计时、提醒和桌面组件仍完全离线运行。
+      INTERNET 仅用于用户主动触发的 Netlify / GitHub 加密备份同步。
     -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -27,6 +26,15 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".widget.WidgetConfigureActivity"
+            android:exported="true"
+            android:label="设置桌面组件">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
 
