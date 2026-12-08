@@ -20,8 +20,8 @@ import kotlin.math.sin
  * motif 取自 Festivals.kt 的 motifFor(name)。
  */
 @Composable
-fun MotifIcon(motif: String, color: Color, size: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(size)) {
+fun MotifIcon(motif: String, color: Color, iconSize: Dp, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(iconSize)) {
         val w = size.width
         val h = size.height
         val cx = w / 2f
