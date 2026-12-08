@@ -119,6 +119,43 @@ fun motifFor(name: String): String = when (name) {
     else -> "calendar"
 }
 
+/** 每节日对应的场景插画 scene（对标空间 decor.tsx 的 SceneArt）。
+ *  注意：上巳节在空间里没有专属场景，走 default/custom（日历场景），与空间一致。 */
+fun sceneFor(name: String): String = when (name) {
+    "春节" -> "spring"
+    "除夕" -> "chuxi"
+    "元宵节" -> "yuanxiao"
+    "龙抬头" -> "dragonhead"
+    "上巳节" -> "custom"
+    "清明节" -> "qingming"
+    "端午节" -> "duanwu"
+    "七夕" -> "qixi"
+    "中元节" -> "zhongyuan"
+    "中秋节" -> "zhongqiu"
+    "重阳节" -> "chongyang"
+    "腊八节" -> "laba"
+    "冬至" -> "dongzhi"
+    "元旦" -> "yuandan"
+    "情人节" -> "valentine"
+    "妇女节" -> "women"
+    "植树节" -> "treeplanting"
+    "愚人节" -> "fools"
+    "劳动节" -> "labor"
+    "青年节" -> "youth"
+    "儿童节" -> "children"
+    "建党节" -> "party"
+    "建军节" -> "army"
+    "教师节" -> "teacher"
+    "国庆节" -> "national"
+    "万圣节" -> "halloween"
+    "平安夜" -> "christmaseve"
+    "圣诞节" -> "christmas"
+    "跨年夜" -> "newyearseve"
+    "母亲节" -> "mother"
+    "父亲节" -> "father"
+    else -> "custom"
+}
+
 private data class FixedDef(val name: String, val month: Int, val day: Int, val category: Category, val desc: String)
 
 private val FIXED = listOf(

@@ -86,6 +86,7 @@ import com.ikun.festivalcountdown.data.UpcomingFestival
 import com.ikun.festivalcountdown.data.checklistFor
 import com.ikun.festivalcountdown.data.motifFor
 import com.ikun.festivalcountdown.data.reminderText
+import com.ikun.festivalcountdown.data.sceneFor
 import com.ikun.festivalcountdown.data.themeFor
 import com.ikun.festivalcountdown.data.upcomingFestivals
 import com.ikun.festivalcountdown.widget.CountdownWidgetProvider
@@ -114,6 +115,7 @@ sealed class UiEntry {
     abstract val motif: String
     abstract val themeAccent: String
     abstract val themeAccent2: String
+    abstract val themeAccent3: String
     abstract val themeBg: String
     abstract val themeSurface: String
     abstract val elements: String
@@ -131,6 +133,7 @@ sealed class UiEntry {
         override val motif get() = motifFor(u.festival.name)
         override val themeAccent get() = u.festival.theme.accent
         override val themeAccent2 get() = u.festival.theme.accent2
+        override val themeAccent3 get() = u.festival.theme.accent3
         override val themeBg get() = u.festival.theme.bg
         override val themeSurface get() = u.festival.theme.surface
         override val elements get() = u.festival.theme.elements
@@ -146,6 +149,7 @@ sealed class UiEntry {
         override val motif get() = "calendar"
         override val themeAccent get() = themeFor(c.name).accent
         override val themeAccent2 get() = themeFor(c.name).accent2
+        override val themeAccent3 get() = themeFor(c.name).accent3
         override val themeBg get() = themeFor(c.name).bg
         override val themeSurface get() = themeFor(c.name).surface
         override val elements get() = "我的日子"
@@ -307,6 +311,7 @@ fun ListScreen(
     // 整页背景：跟英雄节日主题走的 165 度渐变（空间同款），不再是白底
     val accent = hero?.let { hex(it.themeAccent) } ?: Color(0xFFC2260F)
     val accent2 = hero?.let { hex(it.themeAccent2) } ?: GOLD
+    val accent3 = hero?.let { hex(it.themeAccent3) } ?: accent2
     val bg = hero?.let { hex(it.themeBg) } ?: Color.White
     val surface = hero?.let { hex(it.themeSurface) } ?: Color.White
     val pageBrush = Brush.linearGradient(listOf(bg, surface, Color.White))
@@ -614,9 +619,10 @@ fun HeroCard(hero: UiEntry, now: LocalDateTime, pinned: Boolean, onTogglePin: ()
             }
             // 专属场景插画
             SceneIllustration(
-                motif = hero.motif,
+                scene = sceneFor(hero.name),
                 accent = accent,
                 accent2 = accent2,
+                accent3 = accent3,
                 bg = hex(hero.themeBg),
                 modifier = Modifier
                     .fillMaxWidth()
