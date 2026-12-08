@@ -251,6 +251,20 @@ fun SceneIllustration(motif: String, accent: Color, accent2: Color, bg: Color, m
         val w = size.width; val h = size.height
         val sw = Stroke(width = 6f, cap = StrokeCap.Round)
         val swThin = Stroke(width = 4f, cap = StrokeCap.Round)
+        // 非 snow 分支复用 MotifIcon 的线条画法，需要同一套中心点 / 半径 / 画笔定义
+        // （v1.1.2 漏了这几行，导致几百个 Unresolved reference，编译直接失败）
+        val cx = w / 2f
+        val cy = h / 2f
+        val r = minOf(w, h) * 0.42f
+        val color = accent
+        val stroke = Stroke(width = minOf(w, h) * 0.09f, cap = StrokeCap.Round)
+        val thin = Stroke(width = minOf(w, h) * 0.06f, cap = StrokeCap.Round)
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float, s: Stroke = stroke) {
+            drawLine(color, Offset(cx + x1 * r, cy + y1 * r), Offset(cx + x2 * r, cy + y2 * r), strokeWidth = s.width, cap = StrokeCap.Round)
+        }
+        fun circle(x: Float, y: Float, rad: Float, s: Stroke = stroke) {
+            drawCircle(color, radius = rad * r, center = Offset(cx + x * r, cy + y * r), style = s)
+        }
         fun flake(cx: Float, cy: Float, r: Float, col: Color = accent2) {
             for (i in 0 until 6) {
                 val a = Math.PI * i / 3.0

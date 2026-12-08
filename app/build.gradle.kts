@@ -12,8 +12,8 @@ android {
         applicationId = "com.ikun.festivalcountdown"
         minSdk = 26
         targetSdk = 34
-        versionCode = 13
-        versionName = "1.1.2"
+        versionCode = 14
+        versionName = "1.1.3"
     }
 
     buildTypes {
