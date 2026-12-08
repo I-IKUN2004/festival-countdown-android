@@ -56,6 +56,61 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                 c.drawCircle(cx + x * r, cy + y * r, rad * r, paint)
             }
             when (motif) {
+                "snow" -> { // 雪花小图标：照抄空间 PATHS.snow（24×24）
+                    line(0f, -0.75f, 0f, 0.75f)
+                    line(-0.65f, -0.375f, 0.65f, 0.375f)
+                    line(0.65f, -0.375f, -0.65f, 0.375f)
+                    line(-0.25f, -0.583f, 0f, -0.417f); line(0f, -0.417f, 0.25f, -0.583f)
+                    line(-0.25f, 0.583f, 0f, 0.417f); line(0f, 0.417f, 0.25f, 0.583f)
+                    line(-0.583f, -0.208f, -0.3f, -0.175f)
+                    line(0.583f, 0.208f, 0.3f, 0.175f)
+                }
+                "moon", "mooncake" -> { circle(0f, 0f, 0.85f); circle(-0.3f, -0.25f, 0.14f); circle(0.3f, 0.2f, 0.1f) }
+                "lantern" -> { circle(0f, 0f, 0.85f); line(0f, -1f, 0f, -0.7f); line(0f, 0.7f, 0f, 1f); line(-0.85f, 0f, 0.85f, 0f) }
+                "tree" -> {
+                    val path = Path().apply {
+                        moveTo(cx, cy - r); lineTo(cx + r * 0.7f, cy + r * 0.2f); lineTo(cx + r * 0.35f, cy + r * 0.2f)
+                        lineTo(cx + r * 0.8f, cy + r * 0.9f); lineTo(cx - r * 0.8f, cy + r * 0.9f); lineTo(cx - r * 0.35f, cy + r * 0.2f)
+                        lineTo(cx - r * 0.7f, cy + r * 0.2f); close()
+                    }
+                    c.drawPath(path, paint); line(0f, 0.9f, 0f, 1.15f)
+                }
+                "firework" -> {
+                    for (i in 0 until 8) {
+                        val a = Math.PI * i / 4.0
+                        line(0f, 0f, cos(a).toFloat(), sin(a).toFloat())
+                    }
+                }
+                "dumpling", "bowl", "tangyuan" -> {
+                    val path = Path().apply {
+                        moveTo(cx - r, cy + r * 0.3f)
+                        arcTo(RectF(cx - r, cy - r * 0.7f, cx + r, cy + r * 0.3f), 0f, 180f, false)
+                        close()
+                    }
+                    c.drawPath(path, paint); line(-0.7f, 0.55f, 0.7f, 0.55f)
+                }
+                else -> { circle(0f, 0f, 0.85f); line(-0.85f, 0f, 0.85f, 0f); line(0f, -0.85f, 0f, 0.85f) }
+            }
+            return bmp
+        }
+
+        /** 节日场景插画画成 Bitmap（对标空间的场景插画）：冬至是盘中饺子 + 雪花 + 热气。 */
+        private fun drawSceneBitmap(motif: String, accent: Int, accent2: Int, w: Int, h: Int): Bitmap {
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accent; style = Paint.Style.STROKE; strokeWidth = 6f * (w / 900f); strokeCap = Paint.Cap.ROUND
+            }
+            val thin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accent2; style = Paint.Style.STROKE; strokeWidth = 4f * (w / 900f); strokeCap = Paint.Cap.ROUND
+            }
+            fun flake(cx: Float, cy: Float, r: Float) {
+                for (i in 0 until 6) {
+                    val a = Math.PI * i / 3.0
+                    c.drawLine(cx, cy, cx + cos(a).toFloat() * r, cy + sin(a).toFloat() * r, thin)
+                }
+            }
+            when (motif) {
                 "snow" -> { // 冬至：原样照抄空间 decor.tsx 的 dongzhi 场景（340×230）
                     val sc = w / 340f
                     c.save()
@@ -154,67 +209,6 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                         c.drawCircle(dx, dy, 3f, dotPaint)
                     }
                     c.restore()
-                }
-                "moon", "mooncake" -> { circle(0f, 0f, 0.85f); circle(-0.3f, -0.25f, 0.14f); circle(0.3f, 0.2f, 0.1f) }
-                "lantern" -> { circle(0f, 0f, 0.85f); line(0f, -1f, 0f, -0.7f); line(0f, 0.7f, 0f, 1f); line(-0.85f, 0f, 0.85f, 0f) }
-                "tree" -> {
-                    val path = Path().apply {
-                        moveTo(cx, cy - r); lineTo(cx + r * 0.7f, cy + r * 0.2f); lineTo(cx + r * 0.35f, cy + r * 0.2f)
-                        lineTo(cx + r * 0.8f, cy + r * 0.9f); lineTo(cx - r * 0.8f, cy + r * 0.9f); lineTo(cx - r * 0.35f, cy + r * 0.2f)
-                        lineTo(cx - r * 0.7f, cy + r * 0.2f); close()
-                    }
-                    c.drawPath(path, paint); line(0f, 0.9f, 0f, 1.15f)
-                }
-                "firework" -> {
-                    for (i in 0 until 8) {
-                        val a = Math.PI * i / 4.0
-                        line(0f, 0f, cos(a).toFloat(), sin(a).toFloat())
-                    }
-                }
-                "dumpling", "bowl", "tangyuan" -> {
-                    val path = Path().apply {
-                        moveTo(cx - r, cy + r * 0.3f)
-                        arcTo(RectF(cx - r, cy - r * 0.7f, cx + r, cy + r * 0.3f), 0f, 180f, false)
-                        close()
-                    }
-                    c.drawPath(path, paint); line(-0.7f, 0.55f, 0.7f, 0.55f)
-                }
-                else -> { circle(0f, 0f, 0.85f); line(-0.85f, 0f, 0.85f, 0f); line(0f, -0.85f, 0f, 0.85f) }
-            }
-            return bmp
-        }
-
-        /** 节日场景插画画成 Bitmap（对标空间的场景插画）：冬至是盘中饺子 + 雪花 + 热气。 */
-        private fun drawSceneBitmap(motif: String, accent: Int, accent2: Int, w: Int, h: Int): Bitmap {
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val c = Canvas(bmp)
-            val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = accent; style = Paint.Style.STROKE; strokeWidth = 6f * (w / 900f); strokeCap = Paint.Cap.ROUND
-            }
-            val thin = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = accent2; style = Paint.Style.STROKE; strokeWidth = 4f * (w / 900f); strokeCap = Paint.Cap.ROUND
-            }
-            fun flake(cx: Float, cy: Float, r: Float) {
-                for (i in 0 until 6) {
-                    val a = Math.PI * i / 3.0
-                    c.drawLine(cx, cy, cx + cos(a).toFloat() * r, cy + sin(a).toFloat() * r, thin)
-                }
-            }
-            when (motif) {
-                "snow" -> {
-                    flake(w * 0.10f, h * 0.25f, h * 0.22f)
-                    flake(w * 0.90f, h * 0.20f, h * 0.18f)
-                    flake(w * 0.70f, h * 0.12f, h * 0.12f)
-                    for (i in 0..2) {
-                        val x = w * (0.38f + 0.14f * i)
-                        c.drawLine(x, h * 0.22f, x, h * 0.42f, thin)
-                    }
-                    val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; alpha = 64; style = Paint.Style.FILL }
-                    c.drawOval(RectF(w * 0.18f, h * 0.68f, w * 0.82f, h * 0.88f), plate)
-                    for (i in 0..2) {
-                        val dx = w * (0.30f + 0.17f * i)
-                        c.drawArc(RectF(dx, h * 0.40f, dx + w * 0.15f, h * 0.70f), 180f, 180f, false, stroke)
-                    }
                 }
                 "moon", "mooncake" -> {
                     val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent2; alpha = 200; style = Paint.Style.FILL }
