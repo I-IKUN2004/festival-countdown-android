@@ -557,6 +557,7 @@ fun PillToggle(label: String, checked: Boolean, accent: Color, onClick: () -> Un
 fun HeroCard(hero: UiEntry, now: LocalDateTime, pinned: Boolean, onTogglePin: () -> Unit, onShare: () -> Unit, onClick: () -> Unit) {
     val accent = hex(hero.themeAccent)
     val accent2 = hex(hero.themeAccent2)
+    val accent3 = hex(hero.themeAccent3)
     val surface = hex(hero.themeSurface)
     val target = hero.date.atStartOfDay()
     val seconds = java.time.Duration.between(now, target).seconds.coerceAtLeast(0)
