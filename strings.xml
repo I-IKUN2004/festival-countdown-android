@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">节日倒计时</string>
+    <string name="widget_description">可配置样式与内容的节日倒计时桌面组件</string>
+</resources>

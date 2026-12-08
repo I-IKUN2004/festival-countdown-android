@@ -1,6 +1,6 @@
 # 节日倒计时（Festival Countdown）安卓 App
 
-一个完全离线的原生安卓 App：30 多个节日倒计时、每个节日自己的主题、自定义倒计时（生日 / 纪念日 / 旅行，支持农历）、提前 3 天和 1 天本地提醒、准备清单、置顶，以及**桌面小组件**。
+一个原生安卓 App：30 多个节日倒计时、每个节日自己的主题、自定义倒计时（生日 / 纪念日 / 旅行，支持农历）、提前 3 天和 1 天本地提醒、准备清单、置顶，以及**可配置的多实例桌面组件**。核心功能离线运行，并可选接入 Netlify + GitHub 加密云备份。
 
 > **小组件为什么断网也能更新？**
 >
@@ -13,9 +13,9 @@
 > 2. **更新由本机闹钟触发**：每天凌晨 0:05，`AlarmManager`
 >    在手机上叫醒小组件，重新算一遍并刷新；开机、改时间、改时区、
 >    在 App 里改了置顶或倒计时，也会立刻在本机刷新一次。
-> 3. **不需要联网**：App 没有申请 `INTERNET` 权限（见
->    `app/src/main/AndroidManifest.xml`），核心功能在飞行模式下
->    也能正常用。提醒也是本地通知，到点由手机自己弹出。
+> 3. **核心功能不需要联网**：倒计时、小组件和提醒都在本机执行。
+>    `INTERNET` 权限只供用户主动触发的云备份使用；不配置 Netlify
+>    也不影响日常使用。提醒也是本地通知，到点由手机自己弹出。
 >
 > 所以：只要手机时间是对的，哪怕没有流量、没有 VPN、没有开 Muse，
 > 桌面上的天数每天都会自己减。
@@ -49,20 +49,19 @@
   打开 App 默认先显示置顶的那个；大尺寸小组件下面也显示置顶的几个。
 - **分享卡片**：点进节日详情，点“生成分享卡片”，生成一张
   1080×1920 带节日主题的图，保存到相册并可分享。
-- **桌面小组件**：小 / 中 / 大三种尺寸都可用同一个小组件，
-  调大后下面会列出置顶的节日（没有置顶时列最近的三个）。
-  点小组件打开 App。
+- **桌面组件中心**：支持主题大卡片、极简横卡、节日清单、指定倒计时 4 种样式；同一个 APP 可添加多个组件实例，每个实例独立设置样式和目标节日 / 纪念日。组件放在桌面后点击即可打开 APP。
+- **Netlify + GitHub 云同步（可选）**：在手机上手动上传或恢复本地自定义倒计时、置顶、提醒开关和准备清单；数据先在手机端使用 AES-256-GCM 加密，再通过 Netlify Function 存入 GitHub。GitHub Token 只保存在 Netlify 环境变量中，不会写入 APK；公开仓库中也只保存加密密文。
 
 ## 技术
 
 - 语言：Kotlin，界面：Jetpack Compose（Material 3）
 - 最低安卓版本：Android 8.0（API 26），目标版本：Android 14（API 34）
-- 本地存储：SharedPreferences + JSON（数据只存在手机上，不上传）
+- 本地存储：SharedPreferences + JSON（默认只存在手机；用户主动同步时上传加密备份）
 - 提醒：`AlarmManager` + `BroadcastReceiver`（本地通知）
 - 小组件：`AppWidgetProvider` + 每天凌晨的 `AlarmManager` 闹钟
 - 农历换算：1900–2099 年标准农历数据表（`data/LunarCalendar.kt`），
   用于 2030 年之后的农历节日和农历生日换算
-- **不联网**：不申请 `INTERNET` 权限，不用任何服务器
+- **离线优先**：节日日期、倒计时、提醒、桌面组件都在本机运行；只有用户主动使用云同步时才联网
 
 ## 在 Android Studio 里打开
 
@@ -95,34 +94,17 @@ app/build/outputs/apk/debug/app-debug.apk
 > 如果本机没有 `gradlew` 可执行权限，先执行：
 > `chmod +x gradlew`
 
-## 构建说明（本机没有打出 APK 的原因）
+## 构建验证说明
 
-**本项目文件夹里目前还没有 APK。**这不是代码问题，是
-做这个项目的那台电脑（Muse 沙箱）的限制，说明如下：
+这个源码包**没有附带 APK**。本次修改环境无法访问 Gradle 分发服务器，
+`./gradlew assembleDebug` 在下载 Gradle 8.7 时因网络 DNS 不可用而中断；
+容器也没有可用的 Android SDK。因此目前已完成源码与配置静态检查，
+但不能把它说成“已经完整编译通过”。
 
-- Gradle 打包时，Gradle 守护进程（daemon）和客户端之间要通过
-  本机回环 TCP（127.0.0.1）通信；而这台沙箱会拦截 Java 进程的
-  TCP 连接（实测：Java 程序连 127.0.0.1 收到的是拦截提示，
-  同一台机器上 Python 的回环连接却是通的），所以 Gradle
-  每次都报 `Could not receive a message from the daemon`，
-  `gradlew` 无法跑起来。
-- 因此在这台机器上**没有打出 APK，也没有伪造下载链接**。
-  在 Android Studio 里、或在你自己的电脑上跑
-  `./gradlew assembleDebug` 是正常的（第一次需要联网下载依赖）。
-
-已经在这台机器上验证通过的部分（用的都是不需要 Gradle
-守护进程的办法）：
-
-- 全部 Kotlin 源码通过 kotlinc 前端检查：类型、导入、函数签名、
-  Compose API 用法都没有错误。
-- 节日和农历逻辑实际跑通过：31 个节日、2026–2030 年日期、
-  农历换算（含 2031 年春节 1 月 23 日、中秋 10 月 1 日等）
-  全部正确。
-- 资源和 Manifest 通过 `aapt2` 编译链接通过，能生成 `R.java`。
-- 非界面代码（节日数据、农历、存储、小组件、提醒、开机接收器）
-  已成功编译成 `.class` 文件。
-- `gradlew` / `gradlew.bat` / `gradle-wrapper.jar` 已备好，
-  在正常机器上直接可用。
+仓库新增了 GitHub Actions 工作流 `.github/workflows/build.yml`：
+连接仓库并推送代码后，会在 GitHub Runner 上安装 JDK 17 和 Android SDK，
+自动构建 Debug APK，并将 APK 保存为 Actions Artifact。打上 `v*`
+版本标签时，还会生成附带 APK 的 GitHub Release。
 
 ## 在手机上安装 APK
 
@@ -137,16 +119,16 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## 添加桌面小组件
 
-1. 回到手机桌面，长按一块空白处。
-2. 点“小组件”或 Widgets。
-3. 找到“节日倒计时”，把它拖到桌面上（小、中、大三种尺寸，
-   拖的时候可以拉大拉小）。
-4. 小组件会显示下一个节日和剩余天数；大尺寸下面还会列出
-   置顶的节日（没有置顶时列最近的三个）。
-5. 点小组件打开 App。
-
-也可以在 App 里：主界面长按一个节日 → 置顶，它就会出现在
-大尺寸小组件的列表里。
+1. 在 App 主界面点顶部「组件」，也可以回到手机桌面长按空白处，
+   打开「小组件 / Widgets」列表。
+2. 找到「节日倒计时」，将组件拖到桌面；支持的桌面启动器也可以
+   在 App 的组件中心点「添加到桌面」快速发起添加请求。
+3. 添加时会进入配置页，可以选择四种样式：主题大卡片、极简横卡、
+   节日清单、指定倒计时。指定倒计时可以选择内置节日或自己的生日、
+   纪念日等自定义事件。
+4. 可以重复添加多个组件。每个桌面实例分别保存样式和指定目标，
+   互不影响；添加后仍可按桌面启动器的方式调整组件大小。
+5. 点击组件即可打开 App。置顶事件会优先出现在主题卡片或清单中。
 
 ## 小组件离线更新说明
 
@@ -173,7 +155,7 @@ festival-countdown-android/
     ├── build.gradle.kts               App 构建配置（SDK 版本、依赖）
     ├── proguard-rules.pro
     └── src/main/
-        ├── AndroidManifest.xml        权限与组件声明（无 INTERNET 权限）
+        ├── AndroidManifest.xml        权限与组件声明（云同步按需联网）
         ├── res/
         │   ├── layout/widget_countdown.xml   小组件布局
         │   ├── xml/countdown_widget_info.xml 小组件尺寸/配置
@@ -186,10 +168,61 @@ festival-countdown-android/
             │   ├── Festivals.kt       30+ 节日、日期表、主题、提醒文案、清单
             │   ├── LunarCalendar.kt   农历换算（1900–2099 年表）
             │   └── Store.kt           本地存储（自定义倒计时、置顶、清单、提醒开关）
-            └── widget/
-                ├── CountdownWidgetProvider.kt   小组件（本地算天数）
-                └── WidgetRefreshScheduler.kt    每天凌晨 0:05 的本机闹钟
+            ├── widget/
+            │   ├── CountdownWidgetProvider.kt   多实例桌面组件（本地算天数）
+            │   ├── WidgetConfigStore.kt         每个组件独立配置
+            │   ├── WidgetConfigureActivity.kt   添加组件时的配置页
+            │   ├── WidgetScreens.kt             组件中心与样式选择
+            │   └── WidgetRefreshScheduler.kt    每天凌晨 0:05 的本机闹钟
+            └── sync/
+                ├── CloudSyncScreen.kt           Netlify / GitHub 同步页面
+                ├── CloudSyncSettingsStore.kt    Android Keystore 加密保存连接密钥
+                └── NetlifySyncClient.kt         AES-256-GCM 加密与 HTTPS 通信
+
+netlify/
+└── functions/countdown-sync.mjs                GitHub 加密备份读写接口
+netlify.toml                                    Netlify 部署配置
+netlify-site/index.html                         Netlify 服务说明页
 ```
+
+## Netlify + GitHub 云同步配置
+
+云同步是可选功能。未配置 Netlify 时，APP 仍按原方式离线工作。
+
+### 1. 将仓库部署到 Netlify
+
+仓库：<https://github.com/I-IKUN2004/festival-countdown-android>
+
+在 Netlify 中选择 **Add new project → Import an existing project**，连接该 GitHub 仓库并部署。项目根目录使用仓库根目录；`netlify.toml` 已配置静态发布目录 `netlify-site` 和函数目录 `netlify/functions`，不需要额外构建命令。
+
+### 2. 配置 Netlify 环境变量
+
+在站点的 Environment variables 中添加以下变量，作用范围至少包含 **Functions**：
+
+| 变量 | 值 |
+|---|---|
+| `GITHUB_TOKEN` | GitHub Fine-grained PAT，仅授权本仓库的 **Contents: Read and write** |
+| `GITHUB_OWNER` | `I-IKUN2004` |
+| `GITHUB_REPO` | `festival-countdown-android` |
+| `GITHUB_BRANCH` | `countdown-backups`（首次上传时自动创建） |
+| `SYNC_SECRET` | 自己生成的随机长密钥，至少 16 个字符 |
+
+保存后重新部署 Netlify 站点。不要把 `GITHUB_TOKEN` 写入 Android 源码、APP 设置或 GitHub Actions 文件。
+
+### 3. 在 APP 中连接
+
+打开 APP 顶部的「云同步」，填写：
+
+- Netlify Function 地址：`https://你的站点.netlify.app/.netlify/functions/countdown-sync`
+- 同步密钥：与 Netlify 的 `SYNC_SECRET` 完全一致
+
+点击「保存连接」后即可手动「上传备份」或「恢复备份」。密钥保存在 Android Keystore 加密保护的本机设置中。上传前，APP 使用 PBKDF2 派生密钥并通过 AES-256-GCM 加密备份；GitHub 文件 `data/countdown-backup.enc.json` 只包含密文。忘记同步密钥将无法解密历史备份。
+
+**注意：**首次使用前先在 APP 中上传一次，Netlify Function 会自动创建独立的 `countdown-backups` 分支并写入加密备份，避免每次同步都触发主分支构建或 Netlify 重新部署。恢复会覆盖本机的自定义倒计时、置顶、提醒设置和准备清单，APP 会先弹出确认提示。
+
+## GitHub Actions 自动打包
+
+向 `main` 推送代码或手动运行 Actions 的 **Build Android APK** 工作流，都会生成一个 APK Artifact。推送形如 `v1.1.0` 的版本标签时，还会自动创建 GitHub Release 并附上 APK。
 
 ## 已知限制
 
