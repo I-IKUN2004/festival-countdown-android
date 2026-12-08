@@ -13,7 +13,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import kotlin.math.cos
 import kotlin.math.sin
 import android.widget.RemoteViews

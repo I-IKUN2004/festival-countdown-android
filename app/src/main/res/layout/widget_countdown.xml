@@ -116,6 +116,14 @@
             android:textColor="#555555"
             android:textSize="13sp" />
 
+        <TextView
+            android:id="@+id/widget_elements"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="饺子 · 雪花 · 冰蓝冬日"
+            android:textColor="#777777"
+            android:textSize="12sp" />
+
         <ImageView
             android:id="@+id/widget_scene"
             android:layout_width="match_parent"
