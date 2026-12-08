@@ -2,10 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!--
-      节日倒计时、提醒和桌面组件仍完全离线运行。
-      INTERNET 仅用于用户主动触发的 Netlify / GitHub 加密备份同步。
-    -->
+    <!-- 节日倒计时、提醒和桌面组件可离线运行；联网仅用于用户主动触发的云备份同步。 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -38,7 +35,6 @@
             </intent-filter>
         </activity>
 
-        <!-- 桌面小组件 -->
         <receiver
             android:name=".widget.CountdownWidgetProvider"
             android:exported="true"
@@ -52,7 +48,6 @@
                 android:resource="@xml/countdown_widget_info" />
         </receiver>
 
-        <!-- 开机后重新安排每天 0 点的小组件刷新和提醒 -->
         <receiver
             android:name=".BootReceiver"
             android:exported="true">
@@ -64,24 +59,8 @@
             </intent-filter>
         </receiver>
 
-        <!-- 提前 3 天 / 1 天提醒 -->
         <receiver
             android:name=".ReminderReceiver"
             android:exported="false" />
-
-        <!--
-          手动打包不合并各依赖库的 AndroidManifest，所以这里直接声明
-          androidx.startup 的 InitializationProvider（Gradle 构建时由
-          AGP 自动合并进来）。没有它，ProcessLifecycleOwner 等通过
-          startup 初始化的组件不会初始化，启动即崩。
-        -->
-        <provider
-            android:name="androidx.startup.InitializationProvider"
-            android:authorities="com.ikun.festivalcountdown.androidx-startup"
-            android:exported="false">
-            <meta-data
-                android:name="androidx.lifecycle.ProcessLifecycleOwnerInitializer"
-                android:value="androidx.startup" />
-        </provider>
     </application>
 </manifest>
