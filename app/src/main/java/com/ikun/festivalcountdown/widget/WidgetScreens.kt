@@ -53,20 +53,20 @@ private data class WidgetStyleOption(
 )
 
 private val styleOptions = listOf(
-    WidgetStyleOption(STYLE_HERO, "主题倒计时", "大卡片展示节日主题、日期和剩余天数", "🎄 圣诞节     17 天后"),
-    WidgetStyleOption(STYLE_COMPACT, "极简倒计时", "横向布局，适合放在桌面窄位置", "🎄 圣诞节                  17"),
+    WidgetStyleOption(STYLE_HERO, "主题倒计时", "大卡片展示节日主题、日期和剩余天数", "圣诞节     17 天后"),
+    WidgetStyleOption(STYLE_COMPACT, "极简倒计时", "横向布局，适合放在桌面窄位置", "圣诞节                  17"),
     WidgetStyleOption(STYLE_LIST, "节日清单", "同时显示最近的 4 个节日或置顶事件", "春节 · 60天后   元宵 · 75天后"),
-    WidgetStyleOption(STYLE_SPECIFIC, "指定倒计时", "固定显示你选中的生日、纪念日或节日", "❤️ 纪念日     32 天后"),
+    WidgetStyleOption(STYLE_SPECIFIC, "指定倒计时", "固定显示你选中的生日、纪念日或节日", "纪念日     32 天后"),
 )
 
 private fun widgetTargets(context: Context): List<WidgetTarget> {
     val today = LocalDate.now()
     val items = upcomingFestivals(today).map {
-        WidgetTarget(it.festival.key, "${it.festival.theme.emoji} ${it.festival.name}")
+        WidgetTarget(it.festival.key, "${it.festival.name}")
     }.toMutableList()
     Store(context).loadCustoms().forEach { custom ->
         if (!custom.isPast(today)) {
-            items += WidgetTarget("custom-${custom.id}", "📅 ${custom.name}")
+            items += WidgetTarget("custom-${custom.id}", "${custom.name}")
         }
     }
     return items

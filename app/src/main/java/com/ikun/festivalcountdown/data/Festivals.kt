@@ -83,6 +83,42 @@ private val CUSTOM_THEME = t("📅", "我的日子", "#C62F1D", "#B9822E", "#4A7
 
 fun themeFor(name: String): FestivalTheme = THEMES[name] ?: CUSTOM_THEME
 
+/** 每节日对应的线条图标 motif（对标空间 decor.tsx 的 MotifIcon）。 */
+fun motifFor(name: String): String = when (name) {
+    "春节" -> "fu"
+    "除夕" -> "dumpling"
+    "元宵节" -> "lantern"
+    "龙抬头" -> "dragon"
+    "上巳节" -> "flower"
+    "清明节" -> "willow"
+    "端午节" -> "boat"
+    "七夕" -> "stars"
+    "中元节" -> "riverlantern"
+    "中秋节" -> "moon"
+    "重阳节" -> "chrysanthemum"
+    "腊八节" -> "bowl"
+    "冬至" -> "snow"
+    "元旦" -> "firework"
+    "劳动节" -> "gear"
+    "国庆节" -> "flag"
+    "情人节" -> "rose"
+    "妇女节" -> "flower"
+    "植树节" -> "sprout"
+    "愚人节" -> "jester"
+    "青年节" -> "torch"
+    "儿童节" -> "pinwheel"
+    "建党节" -> "star"
+    "建军节" -> "shield"
+    "教师节" -> "book"
+    "万圣节" -> "pumpkin"
+    "平安夜" -> "apple"
+    "圣诞节" -> "tree"
+    "跨年夜" -> "clock"
+    "母亲节" -> "carnation"
+    "父亲节" -> "tie"
+    else -> "calendar"
+}
+
 private data class FixedDef(val name: String, val month: Int, val day: Int, val category: Category, val desc: String)
 
 private val FIXED = listOf(

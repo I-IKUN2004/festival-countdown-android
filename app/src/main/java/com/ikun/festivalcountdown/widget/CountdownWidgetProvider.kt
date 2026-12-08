@@ -93,7 +93,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     val row = list.getOrNull(index)
                     val text = row?.let {
                         val days = ChronoUnit.DAYS.between(today, it.date)
-                        "${it.theme.emoji} ${it.name} · ${if (days == 0L) "今天" else "${days}天后"}"
+                        "${it.name} · ${if (days == 0L) "今天" else "${days}天后"}"
                     } ?: ""
                     views.setTextViewText(viewId, text)
                 }
@@ -118,7 +118,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                         R.id.widget_title,
                         "下一个节日",
                     )
-                    views.setTextViewText(R.id.widget_name, "${hero.theme.emoji} ${hero.name}")
+                    views.setTextViewText(R.id.widget_name, hero.name)
                     views.setTextViewText(R.id.widget_days, days.toString())
                     views.setTextViewText(
                         R.id.widget_date,
@@ -146,9 +146,9 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                 views.setInt(R.id.widget_root, "setBackgroundColor", Color.parseColor(hero.theme.bg))
                 views.setTextViewText(
                     R.id.widget_title,
-                    if (config.style == STYLE_SPECIFIC) "指定倒计时" else "下一个节日",
+                    if (config.style == STYLE_SPECIFIC) "指定倒计时" else if (hero.key in pins) "置顶倒计时" else "下一个节日",
                 )
-                views.setTextViewText(R.id.widget_name, "${hero.theme.emoji} ${hero.name}")
+                views.setTextViewText(R.id.widget_name, hero.name)
                 views.setTextColor(R.id.widget_name, Color.parseColor(hero.theme.accent))
                 views.setTextViewText(R.id.widget_days, days.toString())
                 views.setTextColor(R.id.widget_days, Color.parseColor(hero.theme.accent))
@@ -169,8 +169,8 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     val row = list.getOrNull(index)
                     val text = row?.let {
                         val remaining = ChronoUnit.DAYS.between(today, it.date)
-                        val pin = if (it.key in pins) "📌 " else ""
-                        "$pin${it.name} · ${remaining}天后"
+                        val pin = if (it.key in pins) "· 置顶" else ""
+                        "${it.name} · ${remaining}天后$pin"
                     } ?: ""
                     views.setTextViewText(viewId, text)
                 }
