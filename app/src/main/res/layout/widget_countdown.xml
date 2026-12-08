@@ -127,7 +127,7 @@
         <ImageView
             android:id="@+id/widget_scene"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="110dp"
             android:layout_marginTop="6dp"
             android:contentDescription="节日场景"
             android:scaleType="fitCenter" />

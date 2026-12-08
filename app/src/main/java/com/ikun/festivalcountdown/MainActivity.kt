@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -619,7 +620,7 @@ fun HeroCard(hero: UiEntry, now: LocalDateTime, pinned: Boolean, onTogglePin: ()
                 bg = hex(hero.themeBg),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(150.dp)
+                    .aspectRatio(340f / 230f)
                     .background(
                         Brush.linearGradient(listOf(hex(hero.themeBg), surface)),
                         RoundedCornerShape(16.dp),

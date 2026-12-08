@@ -56,13 +56,104 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                 c.drawCircle(cx + x * r, cy + y * r, rad * r, paint)
             }
             when (motif) {
-                "snow" -> {
-                    for (i in 0 until 6) {
-                        val a = Math.PI * i / 3.0
-                        val dx = cos(a).toFloat(); val dy = sin(a).toFloat()
-                        line(dx * 0.25f, dy * 0.25f, dx, dy)
+                "snow" -> { // 冬至：原样照抄空间 decor.tsx 的 dongzhi 场景（340×230）
+                    val sc = w / 340f
+                    c.save()
+                    c.scale(sc, sc)
+                    val hillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+                    hillPaint.color = Color.parseColor("#A8C8E0"); hillPaint.alpha = 102
+                    val hill1 = Path().apply {
+                        moveTo(0f, 196f); quadTo(70f, 138f, 150f, 182f); quadTo(230f, 226f, 340f, 176f)
+                        lineTo(340f, 230f); lineTo(0f, 230f); close()
                     }
-                    circle(0f, 0f, 0.12f)
+                    c.drawPath(hill1, hillPaint)
+                    hillPaint.color = Color.parseColor("#7FB3D5"); hillPaint.alpha = 115
+                    val hill2 = Path().apply {
+                        moveTo(0f, 214f); quadTo(90f, 168f, 190f, 202f); quadTo(290f, 236f, 340f, 200f)
+                        lineTo(340f, 230f); lineTo(0f, 230f); close()
+                    }
+                    c.drawPath(hill2, hillPaint)
+                    fun sceneFlake(fx: Float, fy: Float, fs: Float, col: Int, alpha: Int = 230) {
+                        val fp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = col; this.alpha = alpha; style = Paint.Style.STROKE
+                            strokeWidth = 3f; strokeCap = Paint.Cap.ROUND
+                        }
+                        for (deg in listOf(0f, 60f, 120f)) {
+                            val a = Math.toRadians(deg.toDouble())
+                            val dx = cos(a).toFloat(); val dy = sin(a).toFloat()
+                            c.drawLine(fx - dx * 16f * fs, fy - dy * 16f * fs, fx + dx * 16f * fs, fy + dy * 16f * fs, fp)
+                            for (e in listOf(-1f, 1f)) {
+                                val pts = listOf(-6f to e * 11f, 0f to e * 6f, 6f to e * 11f).map { (x, y) ->
+                                    val rx = x * dx - y * dy; val ry = x * dy + y * dx
+                                    fx + rx * fs to fy + ry * fs
+                                }
+                                val chev = Path().apply {
+                                    moveTo(pts[0].first, pts[0].second)
+                                    lineTo(pts[1].first, pts[1].second); lineTo(pts[2].first, pts[2].second)
+                                }
+                                c.drawPath(chev, fp)
+                            }
+                        }
+                    }
+                    sceneFlake(54f, 52f, 1.05f, Color.parseColor("#7FB3D5"))
+                    sceneFlake(292f, 46f, 0.9f, Color.parseColor("#7FB3D5"))
+                    sceneFlake(170f, 34f, 0.7f, Color.parseColor("#A8C8E0"))
+                    sceneFlake(96f, 116f, 0.62f, Color.parseColor("#7FB3D5"), 191)
+                    sceneFlake(248f, 112f, 0.62f, Color.parseColor("#A8C8E0"), 191)
+                    // 盘子：椭圆 cx170 cy192 rx102 ry19
+                    val plateFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
+                    c.drawOval(RectF(68f, 173f, 272f, 211f), plateFill)
+                    val plateStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.parseColor("#A8C8E0"); style = Paint.Style.STROKE; strokeWidth = 3f
+                    }
+                    c.drawOval(RectF(68f, 173f, 272f, 211f), plateStroke)
+                    // 饺子 DumplingShape：本体 + 5 道褶弧
+                    fun dumpling(dx0: Float, dy0: Float, ds: Float, c2: Int) {
+                        c.save(); c.translate(dx0, dy0); c.scale(ds, ds)
+                        val body = Path().apply {
+                            moveTo(-34f, 14f)
+                            arcTo(RectF(-36f, -16f, 36f, 44f), 180f, 180f, false)
+                            quadTo(0f, 24f, -34f, 14f); close()
+                        }
+                        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
+                        c.drawPath(body, fill)
+                        val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = c2; style = Paint.Style.STROKE; strokeWidth = 2.5f
+                        }
+                        c.drawPath(body, outline)
+                        val pleat = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = c2; style = Paint.Style.STROKE; strokeWidth = 2.6f; strokeCap = Paint.Cap.ROUND
+                        }
+                        for (dx in listOf(-22f, -11f, 0f, 11f, 22f)) {
+                            val y = -12f + kotlin.math.abs(dx) * 0.32f
+                            val pp = Path().apply { moveTo(dx - 5f, y); quadTo(dx, y - 8f, dx + 5f, y) }
+                            c.drawPath(pp, pleat)
+                        }
+                        c.restore()
+                    }
+                    dumpling(116f, 176f, 1.02f, Color.parseColor("#7FB3D5"))
+                    dumpling(172f, 164f, 1.18f, Color.parseColor("#5B93B8"))
+                    dumpling(228f, 176f, 1.02f, Color.parseColor("#7FB3D5"))
+                    // 热气
+                    val steamPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.parseColor("#7FB3D5"); alpha = 204
+                        style = Paint.Style.STROKE; strokeWidth = 4f; strokeCap = Paint.Cap.ROUND
+                    }
+                    val steam = Path().apply {
+                        moveTo(128f, 118f); cubicTo(124f, 106f, 132f, 102f, 128f, 90f)
+                        moveTo(172f, 110f); cubicTo(168f, 98f, 176f, 94f, 172f, 82f)
+                        moveTo(216f, 118f); cubicTo(212f, 106f, 220f, 102f, 216f, 90f)
+                    }
+                    c.drawPath(steam, steamPaint)
+                    // 圆点
+                    val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.parseColor("#A8C8E0"); style = Paint.Style.FILL
+                    }
+                    for ((dx, dy, da) in listOf(Triple(36f, 150f, 140), Triple(312f, 146f, 191), Triple(140f, 64f, 242), Triple(214f, 58f, 140))) {
+                        dotPaint.alpha = da
+                        c.drawCircle(dx, dy, 3f, dotPaint)
+                    }
+                    c.restore()
                 }
                 "moon", "mooncake" -> { circle(0f, 0f, 0.85f); circle(-0.3f, -0.25f, 0.14f); circle(0.3f, 0.2f, 0.1f) }
                 "lantern" -> { circle(0f, 0f, 0.85f); line(0f, -1f, 0f, -0.7f); line(0f, 0.7f, 0f, 1f); line(-0.85f, 0f, 0.85f, 0f) }
@@ -339,7 +430,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                 val accentInt = Color.parseColor(hero.theme.accent)
                 val accent2Int = Color.parseColor(hero.theme.accent2)
                 views.setImageViewBitmap(R.id.widget_motif, drawMotifBitmap(motifFor(hero.name), accentInt, (52 * density).toInt()))
-                views.setImageViewBitmap(R.id.widget_scene, drawSceneBitmap(motifFor(hero.name), accentInt, accent2Int, (900 * density).toInt(), (96 * density).toInt()))
+                views.setImageViewBitmap(R.id.widget_scene, drawSceneBitmap(motifFor(hero.name), accentInt, accent2Int, (680 * density).toInt(), (460 * density).toInt()))
                 views.setOnClickPendingIntent(R.id.widget_refresh, refreshPendingIntent(context, appWidgetId))
                 views.setTextViewText(R.id.widget_name, hero.name)
                 views.setTextColor(R.id.widget_name, Color.parseColor(hero.theme.accent))
