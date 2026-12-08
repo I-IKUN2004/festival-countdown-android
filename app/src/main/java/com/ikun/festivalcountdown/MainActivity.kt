@@ -619,7 +619,7 @@ fun HeroCard(hero: UiEntry, now: LocalDateTime, pinned: Boolean, onTogglePin: ()
                 bg = hex(hero.themeBg),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp)
+                    .height(150.dp)
                     .background(
                         Brush.linearGradient(listOf(hex(hero.themeBg), surface)),
                         RoundedCornerShape(16.dp),

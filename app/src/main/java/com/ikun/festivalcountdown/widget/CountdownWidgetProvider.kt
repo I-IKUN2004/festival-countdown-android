@@ -133,6 +133,69 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     c.drawCircle(w * 0.76f, h * 0.42f, h * 0.32f, stroke)
                     c.drawLine(w * 0.76f, h * 0.70f, w * 0.76f, h * 0.92f, stroke)
                 }
+                "lantern" -> {
+                    c.drawCircle(w * 0.50f, h * 0.45f, h * 0.30f, stroke)
+                    c.drawLine(w * 0.50f, h * 0.15f, w * 0.50f, h * 0.08f, stroke)
+                    c.drawLine(w * 0.50f, h * 0.75f, w * 0.50f, h * 0.92f, stroke)
+                }
+                "boat" -> {
+                    val hull = Path().apply {
+                        moveTo(w * 0.12f, h * 0.55f); lineTo(w * 0.88f, h * 0.55f)
+                        lineTo(w * 0.78f, h * 0.78f); lineTo(w * 0.22f, h * 0.78f); close()
+                    }
+                    c.drawPath(hull, stroke)
+                    c.drawLine(w * 0.50f, h * 0.55f, w * 0.50f, h * 0.18f, stroke)
+                }
+                "willow" -> {
+                    for (i in 0 until 4) {
+                        val x0 = w * (0.20f + 0.18f * i)
+                        val path = Path().apply {
+                            moveTo(x0, h * 0.05f)
+                            quadTo(x0 + w * 0.06f, h * 0.45f, x0 - w * 0.02f, h * 0.85f)
+                        }
+                        c.drawPath(path, thin)
+                    }
+                }
+                "stars" -> {
+                    for (i in 0 until 10) {
+                        val x = w * (0.06f + 0.09f * i); val y = h * (0.12f + 0.14f * ((i * 7) % 5))
+                        c.drawCircle(x, y, if (i % 3 == 0) 5f else 3f, thin)
+                    }
+                    val bridge = Path().apply {
+                        moveTo(w * 0.10f, h * 0.85f)
+                        quadTo(w * 0.50f, h * 0.30f, w * 0.90f, h * 0.85f)
+                    }
+                    c.drawPath(bridge, stroke)
+                }
+                "flag" -> {
+                    c.drawLine(w * 0.30f, h * 0.08f, w * 0.30f, h * 0.92f, stroke)
+                    val flagPath = Path().apply {
+                        moveTo(w * 0.30f, h * 0.10f); lineTo(w * 0.78f, h * 0.22f); lineTo(w * 0.30f, h * 0.38f); close()
+                    }
+                    c.drawPath(flagPath, stroke)
+                }
+                "rose", "flower", "carnation" -> {
+                    for (i in 0 until 5) {
+                        val a = -Math.PI / 2 + Math.PI * 2 * i / 5.0
+                        c.drawCircle(w * 0.32f + cos(a).toFloat() * h * 0.13f, h * 0.40f + sin(a).toFloat() * h * 0.13f, h * 0.10f, thin)
+                    }
+                    c.drawCircle(w * 0.32f, h * 0.40f, h * 0.07f, thin)
+                    c.drawLine(w * 0.32f, h * 0.62f, w * 0.45f, h * 0.90f, stroke)
+                }
+                "fu" -> {
+                    c.drawCircle(w * 0.28f, h * 0.42f, h * 0.22f, stroke)
+                    c.drawCircle(w * 0.62f, h * 0.42f, h * 0.22f, stroke)
+                    c.drawLine(w * 0.28f, h * 0.64f, w * 0.28f, h * 0.80f, stroke)
+                    c.drawLine(w * 0.62f, h * 0.64f, w * 0.62f, h * 0.80f, stroke)
+                }
+                "dumpling", "bowl", "tangyuan" -> {
+                    val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; alpha = 64; style = Paint.Style.FILL }
+                    c.drawOval(RectF(w * 0.18f, h * 0.68f, w * 0.82f, h * 0.88f), plate)
+                    for (i in 0..2) {
+                        val dx = w * (0.30f + 0.17f * i)
+                        c.drawArc(RectF(dx, h * 0.40f, dx + w * 0.15f, h * 0.70f), 180f, 180f, false, stroke)
+                    }
+                }
                 "firework" -> {
                     for (i in 0 until 8) {
                         val a = Math.PI * i / 4.0
