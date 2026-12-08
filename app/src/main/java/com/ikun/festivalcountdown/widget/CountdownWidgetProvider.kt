@@ -49,6 +49,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                 val name: String,
                 val date: LocalDate,
                 val theme: FestivalTheme,
+                val category: String,
             )
 
             val rows = mutableListOf<Row>()
@@ -58,12 +59,13 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     name = upcoming.festival.name,
                     date = upcoming.date,
                     theme = upcoming.festival.theme,
+                    category = upcoming.festival.category.label,
                 )
             }
             store.loadCustoms().forEach { custom ->
                 val date = custom.nextDate(today)
                 if (!custom.isPast(today)) {
-                    rows += Row("custom-${custom.id}", custom.name, date, themeFor(custom.name))
+                    rows += Row("custom-${custom.id}", custom.name, date, themeFor(custom.name), "自定义")
                 }
             }
             rows.sortBy { it.date }
@@ -147,7 +149,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                 views.setInt(R.id.widget_root, "setBackgroundColor", Color.parseColor(hero.theme.bg))
                 views.setTextViewText(
                     R.id.widget_title,
-                    if (config.style == STYLE_SPECIFIC) "指定倒计时 · ${hero.category.label}" else if (hero.key in pins) "置顶倒计时 · ${hero.category.label}" else "下一个节日 · ${hero.category.label}",
+                    if (config.style == STYLE_SPECIFIC) "指定倒计时 · ${hero.category}" else if (hero.key in pins) "置顶倒计时 · ${hero.category}" else "下一个节日 · ${hero.category}",
                 )
                 views.setTextViewText(
                     R.id.widget_badge,
