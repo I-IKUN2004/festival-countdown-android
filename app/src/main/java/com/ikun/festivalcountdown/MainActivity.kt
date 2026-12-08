@@ -48,9 +48,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -77,8 +78,6 @@ import com.ikun.festivalcountdown.data.reminderText
 import com.ikun.festivalcountdown.data.themeFor
 import com.ikun.festivalcountdown.data.upcomingFestivals
 import com.ikun.festivalcountdown.widget.CountdownWidgetProvider
-import com.ikun.festivalcountdown.widget.ComponentCenterScreen
-import com.ikun.festivalcountdown.sync.CloudSyncScreen
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -198,14 +197,6 @@ fun FestivalApp() {
                 refreshAll()
             },
             onRefresh = { refreshAll() },
-            onOpenWidgets = { screen = Screen.WidgetCenter },
-            onOpenSync = { screen = Screen.CloudSync },
-        )
-        is Screen.WidgetCenter -> ComponentCenterScreen(onBack = { screen = Screen.List })
-        is Screen.CloudSync -> CloudSyncScreen(
-            store = store,
-            onBack = { screen = Screen.List },
-            onSynced = { refreshAll() },
         )
         is Screen.Detail -> {
             val e = selected
@@ -247,8 +238,6 @@ sealed class Screen {
     object List : Screen()
     object Detail : Screen()
     object Edit : Screen()
-    object WidgetCenter : Screen()
-    object CloudSync : Screen()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -263,8 +252,6 @@ fun ListScreen(
     onAdd: () -> Unit,
     onTogglePin: (String) -> Unit,
     onRefresh: () -> Unit,
-    onOpenWidgets: () -> Unit,
-    onOpenSync: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf<String?>(null) }
@@ -275,21 +262,27 @@ fun ListScreen(
             (category == null || it.category.label == category)
     }
 
+    // 改回原来的样式：整屏跟下一个节日的主题走，不再是默认白底 + 紫色 Material 配色，
+    // 顶部也不再挂“组件 / 云同步”两个按钮。
+    val accent = hero?.let { hex(it.themeAccent) } ?: Color(0xFFC2260F)
+    val bg = hero?.let { hex(it.themeBg) } ?: Color.White
     Scaffold(
+        containerColor = bg,
         topBar = {
             TopAppBar(
-                title = { Text("🎉 节日倒计时", fontWeight = FontWeight.Bold) },
-                actions = {
-                    TextButton(onClick = onOpenWidgets) { Text("组件") }
-                    TextButton(onClick = onOpenSync) { Text("云同步") }
-                },
+                title = { Text("🎉 节日倒计时", fontWeight = FontWeight.Bold, color = accent) },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = hero?.let { hex(it.themeBg) } ?: Color.White,
+                    containerColor = bg,
+                    titleContentColor = accent,
                 ),
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAdd) {
+            FloatingActionButton(
+                onClick = onAdd,
+                containerColor = accent,
+                contentColor = Color.White,
+            ) {
                 Icon(Icons.Default.Add, contentDescription = "添加倒计时")
             }
         },
@@ -297,6 +290,7 @@ fun ListScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .background(bg)
                 .padding(padding)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -345,6 +339,13 @@ fun ListScreen(
                     placeholder = { Text("搜索节日…") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = accent,
+                        focusedLabelColor = accent,
+                        cursorColor = accent,
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White,
+                    ),
                 )
             }
             item {
@@ -354,7 +355,7 @@ fun ListScreen(
                         OutlinedButton(
                             onClick = { category = cat },
                             colors = if (category == cat) ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color(0xFFC2260F),
+                                containerColor = accent,
                                 contentColor = Color.White,
                             ) else ButtonDefaults.outlinedButtonColors(),
                         ) { Text(label) }
@@ -367,19 +368,27 @@ fun ListScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("提前 3 天提醒")
                         Spacer(Modifier.width(8.dp))
-                        Switch(checked = remind3, onCheckedChange = {
+                        Switch(
+                        checked = remind3,
+                        onCheckedChange = {
                             remind3 = it
                             store.setReminderEnabled(3, it)
                             onRefresh()
-                        })
+                        },
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = accent),
+                    )
                         Spacer(Modifier.width(16.dp))
                         Text("提前 1 天提醒")
                         Spacer(Modifier.width(8.dp))
-                        Switch(checked = remind1, onCheckedChange = {
+                        Switch(
+                        checked = remind1,
+                        onCheckedChange = {
                             remind1 = it
                             store.setReminderEnabled(1, it)
                             onRefresh()
-                        })
+                        },
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = accent),
+                    )
                     }
                     Text(
                         "提醒是本地通知，到点由手机自己弹出，不用联网。",
