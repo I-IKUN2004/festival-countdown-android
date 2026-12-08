@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -684,28 +685,30 @@ fun FestivalRow(entry: UiEntry, pinned: Boolean, onSelect: () -> Unit, onToggleP
             .padding(vertical = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // 日期方块，右上角叠加节日主色小圆徽章（白色线条图标）
+            // 日期方块：数字靠左，图标徽章挂在右上角外面，绝不挡住数字
             Box {
                 Column(
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(64.dp)
                         .background(Color.White, RoundedCornerShape(12.dp))
-                        .border(1.dp, hex(entry.themeBg), RoundedCornerShape(12.dp)),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .border(1.dp, hex(entry.themeBg), RoundedCornerShape(12.dp))
+                        .padding(start = 10.dp),
+                    horizontalAlignment = Alignment.Start,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text("${entry.date.dayOfMonth}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = accent)
+                    Text("${entry.date.dayOfMonth}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = accent)
                     Text("${entry.date.monthValue}月", color = Color.Gray, fontSize = 11.sp)
                 }
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(20.dp)
                         .background(accent, CircleShape)
                         .align(Alignment.TopEnd)
+                        .offset(x = 6.dp, y = (-6).dp)
                         .padding(3.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    MotifIcon(entry.motif, Color.White, 16.dp)
+                    MotifIcon(entry.motif, Color.White, 14.dp)
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -732,7 +735,6 @@ fun FestivalRow(entry: UiEntry, pinned: Boolean, onSelect: () -> Unit, onToggleP
                 Text(
                     "${entry.date.format(DATE_FMT)} · ${entry.sub}",
                     color = Color.Gray, fontSize = 13.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     entry.desc,

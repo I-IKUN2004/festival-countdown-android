@@ -291,20 +291,31 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     },
                 )
                 views.setTextViewText(R.id.widget_elements, hero.theme.elements)
-                // 置顶节日一行（对标空间小组件）：优先显示与主角不同的置顶项，否则显示主角本身
+                // 置顶节日一行（对标空间小组件）：优先显示与主角不同的置顶项；
+                // App 里还没置顶过时，改显示下一个节日，不留空白
                 val pinnedRow = rows.firstOrNull { it.key in pins && it.key != hero.key }
                     ?: rows.firstOrNull { it.key in pins }
-                if (pinnedRow == null) {
+                val fallbackRow = rows.firstOrNull { it.key != hero.key }
+                val showRow = pinnedRow ?: fallbackRow
+                if (showRow == null) {
                     views.setViewVisibility(R.id.widget_pinned_label, android.view.View.GONE)
                     views.setViewVisibility(R.id.widget_pinned_row, android.view.View.GONE)
                 } else {
                     views.setViewVisibility(R.id.widget_pinned_label, android.view.View.VISIBLE)
                     views.setViewVisibility(R.id.widget_pinned_row, android.view.View.VISIBLE)
-                    views.setImageViewResource(R.id.widget_pinned_icon, R.drawable.ic_pinned)
-                    views.setTextViewText(R.id.widget_pinned_name, pinnedRow.name)
-                    views.setTextColor(R.id.widget_pinned_name, Color.parseColor(pinnedRow.theme.accent))
-                    views.setTextViewText(R.id.widget_pinned_date, pinnedRow.date.format(DateTimeFormatter.ofPattern("M月d日")))
-                    val remaining = ChronoUnit.DAYS.between(today, pinnedRow.date)
+                    views.setTextViewText(R.id.widget_pinned_label, if (pinnedRow != null) "置顶的节日" else "接下来的节日")
+                    if (pinnedRow != null) {
+                        views.setImageViewResource(R.id.widget_pinned_icon, R.drawable.ic_pinned)
+                    } else {
+                        views.setImageViewBitmap(
+                            R.id.widget_pinned_icon,
+                            drawMotifBitmap(motifFor(showRow.name), Color.parseColor(showRow.theme.accent), (36 * density).toInt()),
+                        )
+                    }
+                    views.setTextViewText(R.id.widget_pinned_name, showRow.name)
+                    views.setTextColor(R.id.widget_pinned_name, Color.parseColor(showRow.theme.accent))
+                    views.setTextViewText(R.id.widget_pinned_date, showRow.date.format(DateTimeFormatter.ofPattern("M月d日")))
+                    val remaining = ChronoUnit.DAYS.between(today, showRow.date)
                     views.setTextViewText(R.id.widget_pinned_days, "${remaining} 天后")
                 }
             }
