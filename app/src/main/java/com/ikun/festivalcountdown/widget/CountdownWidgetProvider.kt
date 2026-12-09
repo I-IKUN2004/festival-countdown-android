@@ -41,8 +41,8 @@ class CountdownWidgetProvider : AppWidgetProvider() {
         const val ACTION_WIDGET_REFRESH = "com.ikun.festivalcountdown.ACTION_WIDGET_REFRESH"
         private val DATE_FMT = DateTimeFormatter.ofPattern("yyyy年M月d日")
         // 空间原版：正文 #1f1b16、次要文字 #7a6f5f
-        private const val TEXT_COLOR = 0xFF1F1B16
-        private const val DIM_COLOR = 0xFF7A6F5F
+        private val TEXT_COLOR = 0xFF1F1B16.toInt()
+        private val DIM_COLOR = 0xFF7A6F5F.toInt()
         private val DATE_WEEK_FMT = DateTimeFormatter.ofPattern("yyyy年M月d日 EEEE", Locale.CHINESE)
         private val MD_FMT = DateTimeFormatter.ofPattern("M月d日")
         // 行 id 组：root、徽章、图标、节日名、日期、天数（主布局与清单布局共用同一套 id）

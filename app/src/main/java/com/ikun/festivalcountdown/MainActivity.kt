@@ -64,7 +64,7 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.PushPin as PushPinOutline
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -817,7 +817,7 @@ fun ChecklistCard(
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Baseline,
+                verticalAlignment = Alignment.FirstBaseline,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
@@ -1109,7 +1109,7 @@ fun FestivalRow(
                                 "$days",
                                 fontSize = if (large) 24.sp else 20.sp,
                                 fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = ea,
-                                fontFeatureSettings = "tnum",
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                             )
                             Text("天后", fontSize = 12.sp, color = DIM)
                         }
@@ -1122,7 +1122,7 @@ fun FestivalRow(
             // 外侧按钮：置顶（已置顶 ea 实心、否则 dim 空心），仅自定义有编辑/删除
             IconButton(onClick = onTogglePin, modifier = Modifier.size(36.dp)) {
                 Icon(
-                    if (pinned) Icons.Filled.PushPin else PushPinOutline,
+                    if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
                     contentDescription = if (pinned) "取消置顶" else "置顶",
                     tint = if (pinned) ea else DIM,
                     modifier = Modifier.size(16.dp),
@@ -1332,7 +1332,7 @@ fun HeroCard(
                                             Text(
                                                 num.toString().padStart(2, '0'),
                                                 fontSize = 36.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = accent,
-                                                fontFeatureSettings = "tnum",
+                                                style = TextStyle(fontFeatureSettings = "tnum"),
                                             )
                                             Text(
                                                 label, fontSize = 12.sp, color = DIM,
