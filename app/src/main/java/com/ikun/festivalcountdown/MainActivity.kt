@@ -401,8 +401,9 @@ fun ListScreen(
     val surface = hero?.let { hex(it.themeSurface) } ?: Color.White
     val bg2 = lerp(bg, accent, 0.22f)
     val pageBrush = Brush.linearGradient(
-        listOf(bg, bg2, bg),
-        colorStops = floatArrayOf(0f, 0.58f, 1f),
+        0f to bg,
+        0.58f to bg2,
+        1f to bg,
         start = Offset(0f, 0f),
         end = Offset(0f, Float.POSITIVE_INFINITY),
     )
