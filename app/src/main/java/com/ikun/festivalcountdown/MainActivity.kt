@@ -817,7 +817,7 @@ fun ChecklistCard(
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.FirstBaseline,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
