@@ -36,11 +36,37 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Restore signing keystore
-        run: base64 -d keystore/festival.keystore.b64 > keystore/festival.keystore
+      - name: Validate signing secrets
+        env:
+          STABLE_KEYSTORE_BASE64: ${{ secrets.STABLE_KEYSTORE_BASE64 }}
+          STABLE_KEYSTORE_PASSWORD: ${{ secrets.STABLE_KEYSTORE_PASSWORD }}
+          STABLE_KEY_ALIAS: ${{ secrets.STABLE_KEY_ALIAS }}
+          STABLE_KEY_PASSWORD: ${{ secrets.STABLE_KEY_PASSWORD }}
+        run: |
+          for name in STABLE_KEYSTORE_BASE64 STABLE_KEYSTORE_PASSWORD STABLE_KEY_ALIAS STABLE_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          mkdir -p keystore
+          printf '%s' "$STABLE_KEYSTORE_BASE64" | base64 --decode > keystore/festival.keystore
+          keytool -list -keystore keystore/festival.keystore -storetype PKCS12 -storepass "$STABLE_KEYSTORE_PASSWORD" >/dev/null
+          echo "Signing keystore restored and validated."
 
       - name: Build debug APK
+        env:
+          STABLE_KEYSTORE_PASSWORD: ${{ secrets.STABLE_KEYSTORE_PASSWORD }}
+          STABLE_KEY_ALIAS: ${{ secrets.STABLE_KEY_ALIAS }}
+          STABLE_KEY_PASSWORD: ${{ secrets.STABLE_KEY_PASSWORD }}
         run: bash ./gradlew --no-daemon assembleDebug
+
+      - name: Verify APK signature
+        env:
+          STABLE_KEYSTORE_PASSWORD: ${{ secrets.STABLE_KEYSTORE_PASSWORD }}
+        run: |
+          apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk
+          apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
