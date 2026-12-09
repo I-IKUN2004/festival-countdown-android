@@ -37,7 +37,7 @@
                 android:layout_height="wrap_content"
                 android:text="下一个节日"
                 android:textColor="#256D94"
-                android:textSize="12sp" />
+                android:textSize="14sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -63,7 +63,7 @@
                     android:maxLines="1"
                     android:text="冬至"
                     android:textColor="#1F1B16"
-                    android:textSize="30sp"
+                    android:textSize="32sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -74,7 +74,7 @@
                 android:layout_marginTop="4dp"
                 android:text="2026年12月22日 周二"
                 android:textColor="#7A6F5F"
-                android:textSize="14sp" />
+                android:textSize="16sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -102,7 +102,7 @@
                 android:layout_height="wrap_content"
                 android:text="天后"
                 android:textColor="#7A6F5F"
-                android:textSize="14sp" />
+                android:textSize="16sp" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

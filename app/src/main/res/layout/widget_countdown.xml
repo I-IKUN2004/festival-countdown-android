@@ -26,7 +26,7 @@
             android:layout_height="wrap_content"
             android:text="下一个节日"
             android:textColor="#256D94"
-            android:textSize="12sp" />
+            android:textSize="14sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -52,7 +52,7 @@
                 android:maxLines="1"
                 android:text="冬至"
                 android:textColor="#1F1B16"
-                android:textSize="36sp"
+                android:textSize="38sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -80,7 +80,7 @@
                     android:layout_height="wrap_content"
                     android:text="天后"
                     android:textColor="#7A6F5F"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -91,7 +91,7 @@
             android:layout_marginTop="4dp"
             android:text="2026年12月22日 周二 · 冬至节气"
             android:textColor="#7A6F5F"
-            android:textSize="14sp" />
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/widget_section_label"
@@ -100,7 +100,7 @@
             android:layout_marginTop="16dp"
             android:text="置顶的节日"
             android:textColor="#7A6F5F"
-            android:textSize="12sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -140,7 +140,7 @@
                     android:layout_marginStart="10dp"
                     android:text="回家倒计时"
                     android:textColor="#C2260F"
-                    android:textSize="16sp"
+                    android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -151,7 +151,7 @@
                     android:layout_weight="1"
                     android:text="2月4日"
                     android:textColor="#7A6F5F"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/widget_row1_days"
@@ -160,7 +160,7 @@
                     android:layout_marginStart="10dp"
                     android:text="58 天后"
                     android:textColor="#7A6F5F"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -194,7 +194,7 @@
                     android:layout_marginStart="10dp"
                     android:text="圣诞节"
                     android:textColor="#166534"
-                    android:textSize="16sp"
+                    android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -205,7 +205,7 @@
                     android:layout_weight="1"
                     android:text="12月25日"
                     android:textColor="#7A6F5F"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/widget_row2_days"
@@ -214,7 +214,7 @@
                     android:layout_marginStart="10dp"
                     android:text="17 天后"
                     android:textColor="#7A6F5F"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -248,7 +248,7 @@
                     android:layout_marginStart="10dp"
                     android:text="跨年夜"
                     android:textColor="#4F46E5"
-                    android:textSize="16sp"
+                    android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -259,7 +259,7 @@
                     android:layout_weight="1"
                     android:text="12月31日"
                     android:textColor="#7A6F5F"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/widget_row3_days"
@@ -268,7 +268,7 @@
                     android:layout_marginStart="10dp"
                     android:text="23 天后"
                     android:textColor="#7A6F5F"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -302,7 +302,7 @@
                     android:layout_marginStart="10dp"
                     android:text="元旦"
                     android:textColor="#1D4ED8"
-                    android:textSize="16sp"
+                    android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -313,7 +313,7 @@
                     android:layout_weight="1"
                     android:text="1月1日"
                     android:textColor="#7A6F5F"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/widget_row4_days"
@@ -322,7 +322,7 @@
                     android:layout_marginStart="10dp"
                     android:text="24 天后"
                     android:textColor="#7A6F5F"
-                    android:textSize="14sp" />
+                    android:textSize="16sp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

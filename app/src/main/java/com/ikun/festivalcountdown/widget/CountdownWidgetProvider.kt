@@ -2117,7 +2117,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
         private fun setDaysText(views: RemoteViews, daysId: Int, unitId: Int, days: Long, accentInt: Int) {
             if (days <= 1L) {
                 views.setTextViewText(daysId, if (days == 0L) "就是今天" else "明天")
-                views.setTextViewTextSize(daysId, TypedValue.COMPLEX_UNIT_SP, 30f)
+                views.setTextViewTextSize(daysId, TypedValue.COMPLEX_UNIT_SP, 32f)
                 views.setTextColor(daysId, accentInt)
                 views.setViewVisibility(unitId, View.GONE)
             } else {
@@ -2235,7 +2235,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     views.setImageViewBitmap(R.id.widget_bg, drawWidgetBackground(themeFor("节日"), "custom", bw, bh))
                     views.setTextViewText(R.id.widget_title, "节日倒计时")
                     views.setTextViewText(R.id.widget_name, "暂无倒计时")
-                    views.setTextViewTextSize(R.id.widget_name, TypedValue.COMPLEX_UNIT_SP, 14f)
+                    views.setTextViewTextSize(R.id.widget_name, TypedValue.COMPLEX_UNIT_SP, 16f)
                     views.setTextColor(R.id.widget_name, DIM_COLOR)
                     views.setViewVisibility(R.id.widget_motif, View.GONE)
                     views.setViewVisibility(R.id.widget_days_block, View.GONE)
@@ -2268,7 +2268,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_title, "节日倒计时")
                 views.setTextColor(R.id.widget_title, DIM_COLOR)
                 views.setTextViewText(R.id.widget_name, "暂无倒计时")
-                views.setTextViewTextSize(R.id.widget_name, TypedValue.COMPLEX_UNIT_SP, 14f)
+                views.setTextViewTextSize(R.id.widget_name, TypedValue.COMPLEX_UNIT_SP, 16f)
                 views.setTextColor(R.id.widget_name, DIM_COLOR)
                 views.setViewVisibility(R.id.widget_motif, View.GONE)
                 views.setViewVisibility(R.id.widget_days_block, View.GONE)
@@ -2285,7 +2285,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_motif, View.VISIBLE)
                 views.setImageViewBitmap(R.id.widget_motif, drawMotifBitmap(motifFor(hero.name), accentInt, (34 * density).toInt()))
                 views.setTextViewText(R.id.widget_name, hero.name)
-                views.setTextViewTextSize(R.id.widget_name, TypedValue.COMPLEX_UNIT_SP, 36f)
+                views.setTextViewTextSize(R.id.widget_name, TypedValue.COMPLEX_UNIT_SP, 38f)
                 views.setTextColor(R.id.widget_name, TEXT_COLOR)
                 views.setViewVisibility(R.id.widget_days_block, View.VISIBLE)
                 setDaysText(views, R.id.widget_days, R.id.widget_days_unit, days, accentInt)
