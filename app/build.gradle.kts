@@ -17,21 +17,24 @@ android {
     }
 
     signingConfigs {
-        create("debug") {
+        create("stable") {
             storeFile = file("../keystore/festival.keystore")
-            storePassword = "festival2026"
-            keyAlias = "festival"
-            keyPassword = "festival2026"
+            storePassword = System.getenv("STABLE_KEYSTORE_PASSWORD")
+                ?: error("Missing environment variable: STABLE_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("STABLE_KEY_ALIAS")
+                ?: error("Missing environment variable: STABLE_KEY_ALIAS")
+            keyPassword = System.getenv("STABLE_KEY_PASSWORD")
+                ?: error("Missing environment variable: STABLE_KEY_PASSWORD")
             storeType = "PKCS12"
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("stable")
         }
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("stable")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
