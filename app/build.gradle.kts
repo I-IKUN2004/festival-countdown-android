@@ -17,21 +17,23 @@ android {
     }
 
     signingConfigs {
-        debug {
-            storeFile = file("../keystore/festival.keystore")
-            storePassword = "festival2026"
-            keyAlias = "festival"
-            keyPassword = "festival2026"
+        create("stable") {
+            val keystorePath = providers.gradleProperty("STABLE_KEYSTORE_FILE")
+                .orElse("../keystore/festival.keystore")
+            storeFile = file(keystorePath.get())
+            storePassword = providers.gradleProperty("STABLE_KEYSTORE_PASSWORD").orNull ?: ""
+            keyAlias = providers.gradleProperty("STABLE_KEY_ALIAS").orNull ?: ""
+            keyPassword = providers.gradleProperty("STABLE_KEY_PASSWORD").orNull ?: ""
             storeType = "PKCS12"
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.debug
+            signingConfig = signingConfigs.getByName("stable")
         }
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig = signingConfigs.getByName("stable")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
