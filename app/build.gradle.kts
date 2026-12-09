@@ -18,12 +18,10 @@ android {
 
     signingConfigs {
         create("stable") {
-            val keystorePath = providers.gradleProperty("STABLE_KEYSTORE_FILE")
-                .orElse("../keystore/festival.keystore")
-            storeFile = file(keystorePath.get())
-            storePassword = providers.gradleProperty("STABLE_KEYSTORE_PASSWORD").orNull ?: ""
-            keyAlias = providers.gradleProperty("STABLE_KEY_ALIAS").orNull ?: ""
-            keyPassword = providers.gradleProperty("STABLE_KEY_PASSWORD").orNull ?: ""
+            storeFile = file("../keystore/festival.keystore")
+            storePassword = System.getenv("STABLE_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("STABLE_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("STABLE_KEY_PASSWORD") ?: ""
             storeType = "PKCS12"
         }
     }
