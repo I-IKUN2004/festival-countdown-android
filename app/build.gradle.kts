@@ -12,12 +12,26 @@ android {
         applicationId = "com.ikun.festivalcountdown"
         minSdk = 26
         targetSdk = 34
-        versionCode = 22
-        versionName = "1.1.11"
+        versionCode = 23
+        versionName = "1.1.12"
+    }
+
+    signingConfigs {
+        debug {
+            storeFile = file("../keystore/festival.keystore")
+            storePassword = "festival2026"
+            keyAlias = "festival"
+            keyPassword = "festival2026"
+            storeType = "PKCS12"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.debug
+        }
         release {
+            signingConfig = signingConfigs.debug
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
