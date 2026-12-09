@@ -2219,7 +2219,8 @@ fun FestivalRow(
                                     .background(ea.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                             ) {
-                                Text(entry.category.label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = ea)
+                                // 自定义行标签用“自定义”：比“我的倒计时”窄 24dp，名字才放得下
+                                Text(if (entry.isCustom) "自定义" else entry.category.label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = ea)
                             }
                             if (pinned) {
                                 Row(
@@ -2245,13 +2246,18 @@ fun FestivalRow(
                                 Icon(Icons.Filled.Repeat, contentDescription = "每年重复", tint = DIM, modifier = Modifier.size(14.dp))
                             }
                         }
+                        // 自定义第二行只放日期 + 农历标签/备注；“我添加的”“每年重复”是冗余信息
+                        // （标签和重复图标已经说了），去掉后日期才不会被截成“2027年…”
+                        val rowSub = if (entry.isCustom) {
+                            if (entry is UiEntry.Custom && entry.c.isLunar) entry.sub else ""
+                        } else entry.sub
                         Text(
-                            "${entry.date.format(DATE_FMT)} · ${entry.sub}${if (entry.desc.isNotBlank()) " · ${entry.desc}" else ""}",
+                            "${entry.date.format(DATE_FMT)}${if (rowSub.isNotBlank()) " · $rowSub" else ""}${if (entry.desc.isNotBlank()) " · ${entry.desc}" else ""}",
                             fontSize = 14.sp, color = DIM,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 2.dp),
                         )
-                        if (!wide) {
+                        if (!wide && !entry.isCustom) {
                             Text(
                                 entry.elements,
                                 fontSize = 12.sp, color = DIM,
@@ -2310,7 +2316,8 @@ fun FestivalRow(
                     }
                 }
             }
-            // 外侧按钮：置顶（已置顶 ea 实心、否则 dim 空心），仅自定义有编辑/删除
+            // 外侧按钮：只留置顶。编辑/删除在长按菜单里本来就有，外侧再挂两个 36dp 按钮，
+            // 会把自定义行的中间列挤到只剩约 70dp，名字和日期全被截掉
             IconButton(
                 onClick = {
                     onTogglePin()
@@ -2324,16 +2331,6 @@ fun FestivalRow(
                     tint = if (pinned) ea else DIM,
                     modifier = Modifier.size(16.dp),
                 )
-            }
-            if (onEdit != null) {
-                IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Filled.Edit, contentDescription = "编辑", tint = DIM, modifier = Modifier.size(16.dp))
-                }
-            }
-            if (onDelete != null) {
-                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Filled.Delete, contentDescription = "删除", tint = DIM, modifier = Modifier.size(16.dp))
-                }
             }
         }
         // 行间 1px accent38 分隔线
@@ -2851,7 +2848,7 @@ fun EditDialog(
             )
         } else {
             FieldBox {
-                Box(
+                Row(
                     Modifier.fillMaxWidth().clickable {
                         DatePickerDialog(
                             context,
@@ -2859,8 +2856,12 @@ fun EditDialog(
                             date.year, date.monthValue - 1, date.dayOfMonth,
                         ).show()
                     },
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(date.format(DATE_FMT), fontSize = 16.sp, color = TEXT)
+                    Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(date.format(DATE_FMT), fontSize = 16.sp, color = TEXT, modifier = Modifier.weight(1f))
+                    Text("点击选择", fontSize = 14.sp, color = DIM)
                 }
             }
         }

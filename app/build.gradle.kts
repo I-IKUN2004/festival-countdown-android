@@ -12,8 +12,8 @@ android {
         applicationId = "com.ikun.festivalcountdown"
         minSdk = 26
         targetSdk = 34
-        versionCode = 25
-        versionName = "1.2.1"
+        versionCode = 26
+        versionName = "1.2.2"
     }
 
     signingConfigs {
