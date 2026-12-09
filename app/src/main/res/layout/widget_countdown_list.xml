@@ -1,58 +1,248 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 桌面小组件（节日清单样式）：与主布局同一套主题卡底图——160° 渐变 + 340×230 场景插画 30% 透明度底图
+（provider 运行时生成位图，见 widget_bg），每行 28dp 圆徽章 + 16dp 白色线条图标 + 16sp 粗体 accent 节日名 + 14sp dim“M月D日”+ 右对齐 14sp dim 天数。
+无白条、无更新时间、无刷新按钮。内容全部由 CountdownWidgetProvider 在本机算出，不联网。 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="#FFF8F0"
-    android:orientation="vertical"
-    android:padding="12dp">
+    android:layout_height="match_parent">
 
-    <TextView
-        android:id="@+id/widget_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="我的节日清单"
-        android:textColor="#8A6D3B"
-        android:textSize="13sp"
-        android:textStyle="bold" />
-    <TextView
-        android:id="@+id/widget_row1"
+    <ImageView
+        android:id="@+id/widget_bg"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:paddingTop="8dp"
-        android:text="圣诞节 · 17天后"
-        android:textColor="#333333"
-        android:textSize="14sp" />
-    <TextView
-        android:id="@+id/widget_row2"
+        android:layout_height="match_parent"
+        android:contentDescription="主题背景"
+        android:scaleType="fitXY" />
+
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:paddingTop="5dp"
-        android:text="跨年夜 · 23天后"
-        android:textColor="#333333"
-        android:textSize="14sp" />
-    <TextView
-        android:id="@+id/widget_row3"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:paddingTop="5dp"
-        android:text="元旦 · 24天后"
-        android:textColor="#333333"
-        android:textSize="14sp" />
-    <TextView
-        android:id="@+id/widget_row4"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:paddingTop="5dp"
-        android:text="情人节 · 68天后"
-        android:textColor="#333333"
-        android:textSize="14sp" />
-</LinearLayout>
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="我的节日清单"
+            android:textColor="#7A6F5F"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/widget_row1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="28dp"
+                android:layout_height="28dp">
+
+                <ImageView
+                    android:id="@+id/widget_row1_badge"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp" />
+
+                <ImageView
+                    android:id="@+id/widget_row1_icon"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/widget_row1_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="冬至"
+                android:textColor="#256D94"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_row1_date"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:text="12月22日"
+                android:textColor="#7A6F5F"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/widget_row1_days"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="14 天后"
+                android:textColor="#7A6F5F"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_row2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="28dp"
+                android:layout_height="28dp">
+
+                <ImageView
+                    android:id="@+id/widget_row2_badge"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp" />
+
+                <ImageView
+                    android:id="@+id/widget_row2_icon"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/widget_row2_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="圣诞节"
+                android:textColor="#166534"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_row2_date"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:text="12月25日"
+                android:textColor="#7A6F5F"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/widget_row2_days"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="17 天后"
+                android:textColor="#7A6F5F"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_row3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="28dp"
+                android:layout_height="28dp">
+
+                <ImageView
+                    android:id="@+id/widget_row3_badge"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp" />
+
+                <ImageView
+                    android:id="@+id/widget_row3_icon"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/widget_row3_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="跨年夜"
+                android:textColor="#4F46E5"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_row3_date"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:text="12月31日"
+                android:textColor="#7A6F5F"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/widget_row3_days"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="23 天后"
+                android:textColor="#7A6F5F"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_row4"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="28dp"
+                android:layout_height="28dp">
+
+                <ImageView
+                    android:id="@+id/widget_row4_badge"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp" />
+
+                <ImageView
+                    android:id="@+id/widget_row4_icon"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/widget_row4_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="元旦"
+                android:textColor="#1D4ED8"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_row4_date"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:text="1月1日"
+                android:textColor="#7A6F5F"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/widget_row4_days"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="24 天后"
+                android:textColor="#7A6F5F"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

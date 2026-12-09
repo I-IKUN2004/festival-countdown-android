@@ -204,11 +204,29 @@ class Store(context: Context) {
         prefs.edit().putString("extra_checklist:$key", arr.toString()).apply()
     }
 
+    fun removeExtraChecklistItem(key: String, item: String) {
+        val items = loadExtraChecklistItems(key) - item
+        val arr = JSONArray()
+        items.forEach { arr.put(it) }
+        prefs.edit().putString("extra_checklist:$key", arr.toString()).apply()
+    }
+
     // ---- 提醒开关：只提前 3 天和 1 天两档 ----
     fun reminderEnabled(daysBefore: Int): Boolean =
         prefs.getBoolean("remind_$daysBefore", true)
 
     fun setReminderEnabled(daysBefore: Int, enabled: Boolean) {
         prefs.edit().putBoolean("remind_$daysBefore", enabled).apply()
+    }
+
+    // ---- “知道了”已确认的提醒（key|daysBefore），只在本年周期内有效 ----
+    fun isReminderAcked(key: String, daysBefore: Int): Boolean =
+        (prefs.getStringSet("acked_reminders", emptySet()) ?: emptySet())
+            .contains("$key|$daysBefore")
+
+    fun ackReminder(key: String, daysBefore: Int) {
+        val set = (prefs.getStringSet("acked_reminders", emptySet()) ?: emptySet()).toMutableSet()
+        set.add("$key|$daysBefore")
+        prefs.edit().putStringSet("acked_reminders", set).apply()
     }
 }
