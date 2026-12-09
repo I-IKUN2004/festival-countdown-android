@@ -62,11 +62,20 @@ jobs:
         run: bash ./gradlew --no-daemon assembleDebug
 
       - name: Verify APK signature
-        env:
-          STABLE_KEYSTORE_PASSWORD: ${{ secrets.STABLE_KEYSTORE_PASSWORD }}
         run: |
-          apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk
-          apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+          APK_SIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          if [ ! -x "$APK_SIGNER" ]; then
+            echo "::error::apksigner not found at $APK_SIGNER"
+            exit 1
+          fi
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          "$APK_SIGNER" verify --verbose "$APK"
+          CERT_INFO="$("$APK_SIGNER" verify --print-certs "$APK")"
+          echo "$CERT_INFO"
+          echo "$CERT_INFO" | grep -Fqi "BE:F2:C3:9A:08:79:39:A5:73:7B:53:FC:47:D6:DA:C2:A6:A5:93:F1:EF:07:12:3A:BE:33:AE:61:FF:72:DF:23" || {
+            echo "::error::APK signer certificate does not match the expected stable certificate."
+            exit 1
+          }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
