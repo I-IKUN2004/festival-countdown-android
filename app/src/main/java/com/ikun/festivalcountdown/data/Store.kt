@@ -314,6 +314,14 @@ class Store(context: Context) {
         prefs.edit().putBoolean("remind_$daysBefore", enabled).apply()
     }
 
+    // ---- 通知权限：是否已经自动问过一次（问过就不再自动打扰） ----
+    fun hasAskedNotificationPermission(): Boolean =
+        prefs.getBoolean("asked_notification_permission", false)
+
+    fun setAskedNotificationPermission() {
+        prefs.edit().putBoolean("asked_notification_permission", true).apply()
+    }
+
     // ---- “知道了”已确认的提醒（key|daysBefore），只在本年周期内有效 ----
     fun isReminderAcked(key: String, daysBefore: Int): Boolean =
         (prefs.getStringSet("acked_reminders", emptySet()) ?: emptySet())

@@ -1,9 +1,12 @@
 package com.ikun.festivalcountdown
 
+import android.Manifest
+import android.app.Activity
 import android.app.DatePickerDialog
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -12,11 +15,15 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -91,7 +98,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -199,6 +210,28 @@ private fun titleIconSizeFor(name: String) = when {
     name.length <= 3 -> 42.dp
     name.length <= 5 -> 32.dp
     else -> 28.dp
+}
+
+/** 安卓 13+ 才需要运行时通知权限；13 以下安装时就给了。 */
+fun isNotificationGranted(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+/** 打开本应用的系统通知设置页（用户永久拒绝后只能走这里）。 */
+fun openNotificationSettings(context: Context) {
+    try {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:${context.packageName}")
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
 }
 
 /** 列表里的一行：内置节日或自己添加的倒计时。 */
@@ -438,6 +471,51 @@ fun ListScreen(
     val mineScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val context = LocalContext.current
+
+    // 系统通知权限：首次打开自动问一次；拒绝后不再自动打扰，改由“我的-提醒”里手动开
+    var notifGranted by remember { mutableStateOf(isNotificationGranted(context)) }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        store.setAskedNotificationPermission()
+        notifGranted = granted
+        if (granted) {
+            ReminderReceiver.scheduleAll(context)
+            Toast.makeText(context, "通知已开启", Toast.LENGTH_SHORT).show()
+        } else {
+            val activity = context as? Activity
+            if (activity != null && !activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                Toast.makeText(context, "请在系统设置里开启通知", Toast.LENGTH_LONG).show()
+                openNotificationSettings(context)
+            } else {
+                Toast.makeText(context, "通知未开启，提醒不会弹出", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    fun requestNotification() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || isNotificationGranted(context)) {
+            notifGranted = true
+            return
+        }
+        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !isNotificationGranted(context) && !store.hasAskedNotificationPermission()
+        ) {
+            requestNotification()
+        }
+    }
+    // 从系统设置回来时刷新一次权限状态
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notifGranted = isNotificationGranted(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // 日历页状态：年月 + 选中日期，放在 ListScreen 层，切换分页不丢
     var calYearMonth by remember { mutableStateOf(YearMonth.now()) }
@@ -655,6 +733,8 @@ fun ListScreen(
                         scrollState = mineScrollState,
                         onOpenSync = { showSync = true },
                         onRefresh = onRefresh,
+                        notifGranted = notifGranted,
+                        onRequestNotification = { requestNotification() },
                     )
                 }
             }
@@ -1477,6 +1557,8 @@ fun MinePage(
     scrollState: ScrollState,
     onOpenSync: () -> Unit,
     onRefresh: () -> Unit,
+    notifGranted: Boolean,
+    onRequestNotification: () -> Unit,
 ) {
     val context = LocalContext.current
     var themeOverride by remember { mutableStateOf(store.loadThemeOverride()) }
@@ -1667,6 +1749,8 @@ fun MinePage(
                 onToggle3 = onToggle3,
                 onToggle1 = onToggle1,
                 onAck = onAck,
+                notifGranted = notifGranted,
+                onRequestNotification = onRequestNotification,
             )
         } else {
             Text("还没有节日", fontSize = 14.sp, color = DIM)
@@ -1847,6 +1931,8 @@ fun ReminderCard(
     onToggle3: () -> Unit,
     onToggle1: () -> Unit,
     onAck: () -> Unit,
+    notifGranted: Boolean,
+    onRequestNotification: () -> Unit,
 ) {
     // 进行中：仅 days≤3 的节日，days≤1 按提前1天档、否则按提前3天档，且未 ack、开关开启
     val active = entries.filter { e ->
@@ -1877,6 +1963,32 @@ fun ReminderCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ReminderToggle(label = "提前3天", checked = remind3, accent = accent, onClick = onToggle3)
                     ReminderToggle(label = "提前1天", checked = remind1, accent = accent, onClick = onToggle1)
+                }
+            }
+            // 系统通知权限：没开的话，提前 3 天/1 天的提醒也弹不出来
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("系统通知", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TEXT)
+                    Text(
+                        if (notifGranted) "已开启，节日临近时会弹出提醒" else "未开启，提醒不会弹出",
+                        fontSize = 12.sp, color = DIM, modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                if (notifGranted) {
+                    Text("已开启", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = accent)
+                } else {
+                    Button(
+                        onClick = onRequestNotification,
+                        colors = ButtonDefaults.buttonColors(containerColor = accent),
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    ) {
+                        Text("开启通知", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    }
                 }
             }
             if (active.isEmpty()) {
