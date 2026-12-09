@@ -28,6 +28,31 @@ object WidgetConfigStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("style_$appWidgetId", config.style)
             .putString("target_$appWidgetId", config.targetKey)
+            // 兜底：同时记一份“最近一次用过的配置”，删了重加的新实例可以继承它
+            .putString("last_style", config.style)
+            .putString("last_target", config.targetKey)
+            .apply()
+    }
+
+    /** 最近一次保存过的组件配置，没有就返回默认配置。 */
+    fun lastUsed(context: Context): WidgetConfig {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return WidgetConfig(
+            style = prefs.getString("last_style", STYLE_HERO) ?: STYLE_HERO,
+            targetKey = prefs.getString("last_target", "") ?: "",
+        )
+    }
+
+    /** 优先用本实例自己的配置，没有（删了重加的新实例）就用最近一次的配置兜底。 */
+    fun loadOrLastUsed(context: Context, appWidgetId: Int): WidgetConfig {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return if (prefs.contains("style_$appWidgetId")) load(context, appWidgetId) else lastUsed(context)
+    }
+
+    /** 只记一份“最近一次用过的样式”，供组件页选择新组件默认样式。 */
+    fun saveLastUsed(context: Context, style: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("last_style", style)
             .apply()
     }
 

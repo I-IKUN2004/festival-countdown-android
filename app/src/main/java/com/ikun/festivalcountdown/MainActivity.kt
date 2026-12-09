@@ -44,6 +44,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.ikun.festivalcountdown.sync.CloudSyncScreen
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,7 +66,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
@@ -123,6 +133,35 @@ import com.ikun.festivalcountdown.data.sceneFor
 import com.ikun.festivalcountdown.data.themeFor
 import com.ikun.festivalcountdown.data.upcomingFestivals
 import com.ikun.festivalcountdown.widget.CountdownWidgetProvider
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.widget.RemoteViews
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.ui.text.style.TextAlign
+import com.ikun.festivalcountdown.widget.STYLE_COMPACT
+import com.ikun.festivalcountdown.widget.STYLE_HERO
+import com.ikun.festivalcountdown.widget.STYLE_LIST
+import com.ikun.festivalcountdown.widget.WidgetConfig
+import com.ikun.festivalcountdown.widget.WidgetConfigStore
+import java.time.YearMonth
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -271,6 +310,7 @@ fun FestivalApp() {
             .sortedBy { it.second }
     }
     val pins = remember(refreshTick) { store.loadPins() }
+    val themeOverride = remember(refreshTick) { store.loadThemeOverride() }
     // 英雄区规则（和空间一致）：选中的 > 第一个置顶项 > 下一个节日
     val defaultHero = entries.firstOrNull { it.key in pins } ?: entries.firstOrNull()
     val hero = selected?.takeIf { s -> entries.any { it.key == s.key } } ?: defaultHero
@@ -287,6 +327,7 @@ fun FestivalApp() {
         pastCustoms = pastCustoms,
         now = now,
         today = today,
+        themeOverride = themeOverride,
         store = store,
         onPickHero = { selected = it },
         onClearSelection = { selected = null },
@@ -371,6 +412,7 @@ fun ListScreen(
     pastCustoms: List<Pair<CustomCountdown, LocalDate>>,
     now: LocalDateTime,
     today: LocalDate,
+    themeOverride: String,
     store: Store,
     onPickHero: (UiEntry) -> Unit,
     onClearSelection: () -> Unit,
@@ -381,6 +423,8 @@ fun ListScreen(
     onRefresh: () -> Unit,
     onShare: (UiEntry) -> Unit,
 ) {
+    var tab by rememberSaveable { mutableStateOf(0) }
+    var showSync by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf<String?>(null) }
     var remind3 by remember { mutableStateOf(store.reminderEnabled(3)) }
@@ -389,16 +433,21 @@ fun ListScreen(
         (query.isBlank() || it.name.contains(query)) &&
             (category == null || it.category.label == category)
     }
-    val listState = rememberLazyListState()
+    val homeListState = rememberLazyListState()
+    val countdownListState = rememberLazyListState()
+    val mineScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
 
-    // 整页背景：165 度渐变 bg → bg2（58%）→ bg（空间同款）；App 主题表没有 bg2，用 bg 向 accent 靠 22% 近似
-    val accent = hero?.let { hex(it.themeAccent) } ?: Color(0xFFC2260F)
-    val accent2 = hero?.let { hex(it.themeAccent2) } ?: GOLD
-    val accent3 = hero?.let { hex(it.themeAccent3) } ?: accent2
-    val bg = hero?.let { hex(it.themeBg) } ?: Color.White
-    val surface = hero?.let { hex(it.themeSurface) } ?: Color.White
+    // 日历页状态：年月 + 选中日期，放在 ListScreen 层，切换分页不丢
+    var calYearMonth by remember { mutableStateOf(YearMonth.now()) }
+    var calSelected by remember { mutableStateOf(today) }
+
+    // 整页主题：主题中心固定主题优先，否则跟随英雄节日
+    val overrideTheme = themeOverride.takeIf { it.isNotBlank() }?.let { themeFor(it) }
+    val accent = overrideTheme?.let { hex(it.accent) } ?: hero?.let { hex(it.themeAccent) } ?: Color(0xFFC2260F)
+    val bg = overrideTheme?.let { hex(it.bg) } ?: hero?.let { hex(it.themeBg) } ?: Color.White
+    val surface = overrideTheme?.let { hex(it.surface) } ?: hero?.let { hex(it.themeSurface) } ?: Color.White
     val bg2 = lerp(bg, accent, 0.22f)
     val pageBrush = Brush.linearGradient(
         0f to bg,
@@ -409,253 +458,1358 @@ fun ListScreen(
     )
     val pickHero = { e: UiEntry ->
         onPickHero(e)
-        scope.launch { listState.animateScrollToItem(0) }
+        tab = 0
+        scope.launch { homeListState.animateScrollToItem(0) }
+    }
+    val backToDefault = {
+        onClearSelection()
+        scope.launch { homeListState.animateScrollToItem(0) }
     }
 
+    // 云同步页：自带 Scaffold + 顶栏，整页替换，返回后回到原来分页
+    if (showSync) {
+        CloudSyncScreen(
+            store = store,
+            onBack = { showSync = false },
+            onSynced = { onRefresh() },
+        )
+        return
+    }
+
+    val titles = listOf("节日倒计时", "节日日历", "全部倒计时", "桌面组件", "我的")
     Scaffold(
+        modifier = Modifier.background(pageBrush),
         containerColor = Color.Transparent,
-    ) { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .background(pageBrush)
-                .padding(padding)
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 64.dp),
-        ) {
-            // 今天日期行：上边距 20dp、14sp dim
-            item {
+        topBar = {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 Text(
-                    "今天是 ${today.format(TODAY_FMT)}",
-                    color = DIM, fontSize = 14.sp,
-                    modifier = Modifier.padding(top = 20.dp),
+                    titles[tab],
+                    fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT,
                 )
-            }
-            // (1) 英雄卡片
-            if (hero != null) {
-                item {
-                    Box(Modifier.padding(top = 12.dp)) {
-                        HeroCard(
-                            hero = hero,
-                            pinned = hero.key in pins,
-                            isDefaultHero = hero == defaultHero,
-                            defaultIsPinned = defaultHero?.key in pins,
-                            now = now,
-                            onTogglePin = { onTogglePin(hero.key) },
-                            onShare = { onShare(hero) },
-                            onBackToDefault = {
-                                onClearSelection()
-                                scope.launch { listState.animateScrollToItem(0) }
-                            },
-                        )
-                    }
-                }
-                // (2) 提醒卡片
-                item {
-                    Box(Modifier.padding(top = 16.dp)) {
-                        ReminderCard(
-                            entries = entries,
-                            hero = hero,
-                            today = today,
-                            store = store,
-                            accent = accent,
-                            surface = surface,
-                            remind3 = remind3,
-                            remind1 = remind1,
-                            onToggle3 = {
-                                remind3 = !remind3
-                                store.setReminderEnabled(3, remind3)
-                                onRefresh()
-                            },
-                            onToggle1 = {
-                                remind1 = !remind1
-                                store.setReminderEnabled(1, remind1)
-                                onRefresh()
-                            },
-                            onAck = { onRefresh() },
-                        )
-                    }
-                }
-                // (3) 准备清单卡片
-                item {
-                    Box(Modifier.padding(top = 16.dp)) {
-                        ChecklistCard(
-                            hero = hero,
-                            today = today,
-                            store = store,
-                            accent = accent,
-                            surface = surface,
-                            bg = bg,
-                            onRefresh = onRefresh,
-                        )
-                    }
-                }
-            }
-            // (4) 搜索 + 添加倒计时
-            item {
                 Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier
-                            .weight(1f)
-                            .border(1.dp, accent.border(), RoundedCornerShape(50))
-                            .background(surface, RoundedCornerShape(50)),
-                        singleLine = true,
-                        textStyle = TextStyle(fontSize = 16.sp, color = TEXT),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        decorationBox = { inner ->
-                            Row(
-                                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Filled.Search, contentDescription = null, tint = DIM, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Box(Modifier.weight(1f)) {
-                                    if (query.isEmpty()) Text("搜索节日，比如：春节", fontSize = 16.sp, color = DIM)
-                                    inner()
-                                }
-                            }
-                        },
-                    )
-                    Button(
-                        onClick = onAdd,
-                        colors = ButtonDefaults.buttonColors(containerColor = accent),
-                        shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        Icon(Icons.Filled.DateRange, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("添加倒计时", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    if (tab == 4) {
+                        Button(
+                            onClick = onAdd,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent),
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("添加倒计时", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        }
+                        IconButton(
+                            onClick = { scope.launch { mineScrollState.animateScrollTo(0) } },
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(Icons.Filled.Settings, contentDescription = "回到顶部", tint = DIM, modifier = Modifier.size(22.dp))
+                        }
                     }
                 }
             }
-            // (5) 分类 pills：5 个换行排列
-            item {
-                FlowRow(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+        },
+        floatingActionButton = {
+            if (tab == 0 || tab == 2) {
+                FloatingActionButton(
+                    onClick = onAdd,
+                    containerColor = accent,
+                    contentColor = Color.White,
                 ) {
-                    for (cat in listOf<String?>(null, "法定假日", "传统节日", "公历节日", "我的倒计时")) {
-                        val isSelected = category == cat
-                        Box(
+                    Icon(Icons.Filled.Add, contentDescription = "添加倒计时", modifier = Modifier.size(24.dp))
+                }
+            }
+        },
+        bottomBar = {
+            NavigationBar(containerColor = surface) {
+                val items = listOf(
+                    Triple("首页", Icons.Filled.Home, 0),
+                    Triple("日历", Icons.Filled.CalendarMonth, 1),
+                    Triple("倒计时", Icons.Filled.Timer, 2),
+                    Triple("组件", Icons.Filled.Widgets, 3),
+                    Triple("我的", Icons.Filled.Person, 4),
+                )
+                for ((label, icon, index) in items) {
+                    NavigationBarItem(
+                        selected = tab == index,
+                        onClick = { tab = index },
+                        icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp)) },
+                        label = { Text(label, fontSize = 12.sp) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = accent,
+                            selectedTextColor = accent,
+                            selectedIndicatorColor = accent.copy(alpha = 0.12f),
+                            unselectedIconColor = DIM,
+                            unselectedTextColor = DIM,
+                        ),
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = {
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 6 }) togetherWith
+                        (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { -it / 6 })
+                },
+                label = "tabSwitch",
+                modifier = Modifier.fillMaxSize(),
+            ) { currentTab ->
+                when (currentTab) {
+                    0 -> HomePage(
+                        entries = entries,
+                        pins = pins,
+                        hero = hero,
+                        defaultHero = defaultHero,
+                        now = now,
+                        today = today,
+                        accent = accent,
+                        surface = surface,
+                        bg = bg,
+                        listState = homeListState,
+                        screenWidthDp = screenWidthDp,
+                        onPickHero = pickHero,
+                        onBackToDefault = backToDefault,
+                        onTogglePin = onTogglePin,
+                        onShare = onShare,
+                        onAdd = onAdd,
+                        onEditCustom = onEditCustom,
+                        onDeleteCustom = onDeleteCustom,
+                        onNavigateToTab = { tab = it },
+                    )
+                    1 -> CalendarPage(
+                        entries = entries,
+                        today = today,
+                        accent = accent,
+                        surface = surface,
+                        yearMonth = calYearMonth,
+                        onYearMonthChange = { calYearMonth = it },
+                        selectedDate = calSelected,
+                        onSelectDate = { calSelected = it },
+                        onPickHero = pickHero,
+                    )
+                    2 -> CountdownPage(
+                        filtered = filtered,
+                        pins = pins,
+                        hero = hero,
+                        pastCustoms = pastCustoms,
+                        today = today,
+                        query = query,
+                        onQueryChange = { query = it },
+                        category = category,
+                        onCategoryChange = { category = it },
+                        accent = accent,
+                        surface = surface,
+                        bg = bg,
+                        listState = countdownListState,
+                        screenWidthDp = screenWidthDp,
+                        onPickHero = pickHero,
+                        onAdd = onAdd,
+                        onEditCustom = onEditCustom,
+                        onDeleteCustom = onDeleteCustom,
+                        onTogglePin = onTogglePin,
+                    )
+                    3 -> WidgetsPage(
+                        hero = hero,
+                        accent = accent,
+                        surface = surface,
+                        bg = bg,
+                    )
+                    else -> MinePage(
+                        entries = entries,
+                        hero = hero,
+                        today = today,
+                        store = store,
+                        accent = accent,
+                        surface = surface,
+                        bg = bg,
+                        remind3 = remind3,
+                        remind1 = remind1,
+                        onToggle3 = {
+                            remind3 = !remind3
+                            store.setReminderEnabled(3, remind3)
+                            onRefresh()
+                        },
+                        onToggle1 = {
+                            remind1 = !remind1
+                            store.setReminderEnabled(1, remind1)
+                            onRefresh()
+                        },
+                        onAck = { onRefresh() },
+                        scrollState = mineScrollState,
+                        onOpenSync = { showSync = true },
+                        onRefresh = onRefresh,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 首页：今天日期行 + 英雄卡片 + 快捷入口 + 最近节日 + 精选倒计时。 */
+@Composable
+fun HomePage(
+    entries: List<UiEntry>,
+    pins: Set<String>,
+    hero: UiEntry?,
+    defaultHero: UiEntry?,
+    now: LocalDateTime,
+    today: LocalDate,
+    accent: Color,
+    surface: Color,
+    bg: Color,
+    listState: LazyListState,
+    screenWidthDp: Int,
+    onPickHero: (UiEntry) -> Unit,
+    onBackToDefault: () -> Unit,
+    onTogglePin: (String) -> Unit,
+    onShare: (UiEntry) -> Unit,
+    onAdd: () -> Unit,
+    onEditCustom: (CustomCountdown) -> Unit,
+    onDeleteCustom: (UiEntry) -> Unit,
+    onNavigateToTab: (Int) -> Unit,
+) {
+    val upcoming = remember(entries) { entries.sortedBy { it.date }.take(3) }
+    val hasPins = entries.any { it.key in pins }
+    val featured = remember(entries, pins) {
+        val p = entries.filter { it.key in pins }.sortedBy { it.date }
+        if (p.isNotEmpty()) p else entries.sortedBy { it.date }.take(3)
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(bottom = 16.dp),
+    ) {
+        // 今天日期行：上边距 20dp、14sp dim
+        item {
+            Text(
+                "今天是 ${today.format(TODAY_FMT)}",
+                color = DIM, fontSize = 14.sp,
+                modifier = Modifier.padding(top = 20.dp),
+            )
+        }
+        // (1) 英雄卡片
+        if (hero != null) {
+            item {
+                Box(Modifier.padding(top = 12.dp)) {
+                    HeroCard(
+                        hero = hero,
+                        pinned = hero.key in pins,
+                        isDefaultHero = hero == defaultHero,
+                        defaultIsPinned = defaultHero?.key in pins,
+                        now = now,
+                        onTogglePin = { onTogglePin(hero.key) },
+                        onShare = { onShare(hero) },
+                        onBackToDefault = onBackToDefault,
+                    )
+                }
+            }
+        }
+        // (2) 快捷入口
+        item {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(accent, RoundedCornerShape(50))
+                        .clickable { onAdd() }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("添加倒计时", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    }
+                }
+                for ((label, target) in listOf("查看全部" to 2, "打开日历" to 1)) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(surface, RoundedCornerShape(50))
+                            .border(1.dp, accent.border(), RoundedCornerShape(50))
+                            .clickable { onNavigateToTab(target) }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = accent)
+                    }
+                }
+            }
+        }
+        // (3) 最近节日：按日期最近的 3 个
+        item {
+            Text(
+                "最近节日",
+                fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT,
+                modifier = Modifier.padding(top = 24.dp),
+            )
+        }
+        if (upcoming.isEmpty()) {
+            item {
+                Text("还没有节日", fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 8.dp))
+            }
+        } else {
+            itemsIndexed(upcoming, key = { _, e -> e.key }) { _, e ->
+                FestivalRow(
+                    entry = e,
+                    pinned = e.key in pins,
+                    isHero = e.key == hero?.key,
+                    screenWidthDp = screenWidthDp,
+                    pageAccent = accent,
+                    pageBg = bg,
+                    onSelect = { onPickHero(e) },
+                    onTogglePin = { onTogglePin(e.key) },
+                    onEdit = if (e is UiEntry.Custom) ({ onEditCustom(e.c) }) else null,
+                    onDelete = if (e.isCustom) ({ onDeleteCustom(e) }) else null,
+                )
+            }
+        }
+        // (4) 精选倒计时：已置顶的；没有置顶时显示最近 3 个
+        item {
+            Text(
+                "精选倒计时",
+                fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT,
+                modifier = Modifier.padding(top = 24.dp),
+            )
+            if (!hasPins) {
+                Text(
+                    "还没有置顶的倒计时，先看看最近的节日",
+                    fontSize = 14.sp, color = DIM,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        if (featured.isEmpty()) {
+            item {
+                Text("还没有节日", fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 8.dp))
+            }
+        } else {
+            itemsIndexed(featured, key = { _, e -> "featured-${e.key}" }) { _, e ->
+                FestivalRow(
+                    entry = e,
+                    pinned = e.key in pins,
+                    isHero = e.key == hero?.key,
+                    screenWidthDp = screenWidthDp,
+                    pageAccent = accent,
+                    pageBg = bg,
+                    onSelect = { onPickHero(e) },
+                    onTogglePin = { onTogglePin(e.key) },
+                    onEdit = if (e is UiEntry.Custom) ({ onEditCustom(e.c) }) else null,
+                    onDelete = if (e.isCustom) ({ onDeleteCustom(e) }) else null,
+                )
+            }
+        }
+    }
+}
+
+/** 日历页：月视图 + 节日标记 + 点日期看详情。 */
+@Composable
+fun CalendarPage(
+    entries: List<UiEntry>,
+    today: LocalDate,
+    accent: Color,
+    surface: Color,
+    yearMonth: YearMonth,
+    onYearMonthChange: (YearMonth) -> Unit,
+    selectedDate: LocalDate,
+    onSelectDate: (LocalDate) -> Unit,
+    onPickHero: (UiEntry) -> Unit,
+) {
+    val byDate = remember(entries) { entries.groupBy { it.date } }
+    val firstDay = yearMonth.atDay(1)
+    val leadingBlanks = firstDay.dayOfWeek.value - 1 // 周一开头
+    val daysInMonth = yearMonth.lengthOfMonth()
+    val totalCells = leadingBlanks + daysInMonth
+    val rows = (totalCells + 6) / 7
+    val isCurrentMonth = yearMonth == YearMonth.from(today)
+    val dayEntries = byDate[selectedDate] ?: emptyList()
+    val scrollState = rememberScrollState()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+    ) {
+        // 月份切换
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            IconButton(
+                onClick = { onYearMonthChange(yearMonth.minusMonths(1)) },
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(Icons.Filled.ChevronLeft, contentDescription = "上月", tint = accent, modifier = Modifier.size(24.dp))
+            }
+            Text(
+                "${yearMonth.year}年${yearMonth.monthValue}月",
+                fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT,
+            )
+            IconButton(
+                onClick = { onYearMonthChange(yearMonth.plusMonths(1)) },
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(Icons.Filled.ChevronRight, contentDescription = "下月", tint = accent, modifier = Modifier.size(24.dp))
+            }
+        }
+        if (!isCurrentMonth) {
+            Box(
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "回到本月",
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable {
+                            onYearMonthChange(YearMonth.from(today))
+                            onSelectDate(today)
+                        }
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+        }
+        // 星期头（周一开头）
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+        ) {
+            for (w in listOf("一", "二", "三", "四", "五", "六", "日")) {
+                Text(
+                    w,
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DIM,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        // 日期格子
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp),
+        ) {
+            for (r in 0 until rows) {
+                Row(Modifier.fillMaxWidth()) {
+                    for (c in 0 until 7) {
+                        val cellIndex = r * 7 + c
+                        val day = cellIndex - leadingBlanks + 1
+                        if (day < 1 || day > daysInMonth) {
+                            Box(Modifier.weight(1f).height(52.dp))
+                        } else {
+                            val date = yearMonth.atDay(day)
+                            val count = byDate[date]?.size ?: 0
+                            val isToday = date == today
+                            val isSelected = date == selectedDate
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                                    .padding(2.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (isToday) accent
+                                        else if (isSelected) accent.copy(alpha = 0.12f)
+                                        else Color.Transparent,
+                                    )
+                                    .then(
+                                        if (isSelected && !isToday) Modifier.border(1.5.dp, accent, RoundedCornerShape(12.dp))
+                                        else Modifier,
+                                    )
+                                    .clickable { onSelectDate(date) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        "$day",
+                                        fontSize = 16.sp,
+                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                                        fontFamily = FontFamily.Serif,
+                                        color = if (isToday) Color.White else TEXT,
+                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .height(5.dp),
+                                    ) {
+                                        val dots = count.coerceAtMost(2)
+                                        repeat(dots) {
+                                            Box(
+                                                Modifier
+                                                    .size(5.dp)
+                                                    .background(if (isToday) Color.White else accent, CircleShape),
+                                            )
+                                        }
+                                        if (count == 0) Spacer(Modifier.size(5.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // 当天详情
+        Text(
+            selectedDate.format(DATE_WEEK_FMT),
+            fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT,
+            modifier = Modifier.padding(top = 20.dp),
+        )
+        if (dayEntries.isEmpty()) {
+            Text("这天没有节日", fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 8.dp))
+        } else {
+            Column(
+                Modifier.padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (e in dayEntries.sortedBy { it.date }) {
+                    val days = e.daysFrom(today)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = surface),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, accent.border()),
+                    ) {
+                        Row(
                             Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(if (isSelected) accent else surface, RoundedCornerShape(50))
-                                .border(1.dp, if (isSelected) Color.Transparent else accent.border(), RoundedCornerShape(50))
-                                .clickable { category = cat }
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center,
+                                .fillMaxWidth()
+                                .clickable { onPickHero(e) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            MotifIcon(e.motif, e.ea(), 24.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(e.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                                Text(
+                                    "${e.date.format(DATE_FMT)} · ${e.sub}",
+                                    fontSize = 14.sp, color = DIM,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
                             Text(
-                                cat ?: "全部",
-                                fontSize = 14.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isSelected) Color.White else DIM,
+                                if (days == 0L) "今天" else if (days == 1L) "明天" else "还有 $days 天",
+                                fontSize = 14.sp, fontWeight = FontWeight.Bold, color = e.ea(),
                             )
                         }
                     }
                 }
             }
-            // (6) 节日列表
-            if (filtered.isEmpty()) {
-                item {
-                    Column(
+        }
+    }
+}
+
+/** 倒计时页：搜索 + 分类 + 全部倒计时列表 + 已过区 + 页脚。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CountdownPage(
+    filtered: List<UiEntry>,
+    pins: Set<String>,
+    hero: UiEntry?,
+    pastCustoms: List<Pair<CustomCountdown, LocalDate>>,
+    today: LocalDate,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    category: String?,
+    onCategoryChange: (String?) -> Unit,
+    accent: Color,
+    surface: Color,
+    bg: Color,
+    listState: LazyListState,
+    screenWidthDp: Int,
+    onPickHero: (UiEntry) -> Unit,
+    onAdd: () -> Unit,
+    onEditCustom: (CustomCountdown) -> Unit,
+    onDeleteCustom: (UiEntry) -> Unit,
+    onTogglePin: (String) -> Unit,
+) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(bottom = 16.dp),
+    ) {
+        // (1) 搜索
+        item {
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 20.dp)
+                    .border(1.dp, accent.border(), RoundedCornerShape(50))
+                    .background(surface, RoundedCornerShape(50)),
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 16.sp, color = TEXT),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                decorationBox = { inner ->
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Search, contentDescription = null, tint = DIM, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.weight(1f)) {
+                            if (query.isEmpty()) Text("搜索节日，比如：春节", fontSize = 16.sp, color = DIM)
+                            inner()
+                        }
+                    }
+                },
+            )
+        }
+        // (2) 分类 pills：5 个换行排列
+        item {
+            FlowRow(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (cat in listOf<String?>(null, "法定假日", "传统节日", "公历节日", "我的倒计时")) {
+                    val isSelected = category == cat
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (isSelected) accent else surface, RoundedCornerShape(50))
+                            .border(1.dp, if (isSelected) Color.Transparent else accent.border(), RoundedCornerShape(50))
+                            .clickable { onCategoryChange(cat) }
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            cat ?: "全部",
+                            fontSize = 14.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected) Color.White else DIM,
+                        )
+                    }
+                }
+            }
+        }
+        // (3) 倒计时列表 / 空状态
+        if (filtered.isEmpty()) {
+            item {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (category == Category.CUSTOM.label && query.isBlank()) {
+                        Text("还没有自定义倒计时", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                        Text("点下面新建一个自己的倒计时", fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 8.dp))
+                        Button(
+                            onClick = onAdd,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent),
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(top = 16.dp),
+                        ) {
+                            Text("添加我的倒计时", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        }
+                    } else if (query.isNotBlank() || category != null) {
+                        Text("没有找到相关节日", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                        Text("换个分类或搜索词试试", fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 8.dp))
+                        Button(
+                            onClick = { onQueryChange(""); onCategoryChange(null) },
+                            colors = ButtonDefaults.buttonColors(containerColor = accent),
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(top = 16.dp),
+                        ) {
+                            Text("清除搜索", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        }
+                    } else {
+                        Text("这里还没有倒计时", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                        Text("换个分类或搜索词试试", fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            }
+        } else {
+            itemsIndexed(filtered, key = { _, e -> e.key }) { index, e ->
+                Box(Modifier.padding(top = if (index == 0) 8.dp else 0.dp)) {
+                    FestivalRow(
+                        entry = e,
+                        pinned = e.key in pins,
+                        isHero = e.key == hero?.key,
+                        screenWidthDp = screenWidthDp,
+                        pageAccent = accent,
+                        pageBg = bg,
+                        onSelect = { onPickHero(e) },
+                        onTogglePin = { onTogglePin(e.key) },
+                        onEdit = if (e is UiEntry.Custom) ({ onEditCustom(e.c) }) else null,
+                        onDelete = if (e.isCustom) ({ onDeleteCustom(e) }) else null,
+                    )
+                }
+            }
+        }
+        // (4) 已过自定义区：仅有已过项且分类为全部/我的倒计时时出现
+        if (pastCustoms.isNotEmpty() && (category == null || category == Category.CUSTOM.label)) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(top = 32.dp)) {
+                    Text("已经过啦", fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = DIM)
+                    Column(Modifier.padding(top = 4.dp).alpha(0.7f)) {
+                        for ((index, pair) in pastCustoms.withIndex()) {
+                            val (c, pastDate) = pair
+                            val daysPast = ChronoUnit.DAYS.between(pastDate, today)
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(c.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                                Text(
+                                    "${pastDate.format(DATE_FMT)} · 已过 $daysPast 天",
+                                    fontSize = 14.sp, color = DIM,
+                                    modifier = Modifier.padding(start = 8.dp).weight(1f),
+                                )
+                                IconButton(onClick = { onEditCustom(c) }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Filled.Edit, contentDescription = "编辑", tint = DIM, modifier = Modifier.size(16.dp))
+                                }
+                                IconButton(onClick = { onDeleteCustom(UiEntry.Custom(c, pastDate)) }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "删除", tint = DIM, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            if (index < pastCustoms.lastIndex) {
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(accent.border()))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // (5) 页脚
+        item {
+            Text(
+                "农历节日日期按 2026–2028 年历法核对；法定假日指节日当天，具体放假与调休以当年官方安排为准。",
+                fontSize = 12.sp, color = DIM, lineHeight = 16.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
+            )
+        }
+    }
+}
+
+/** 组件页：小组件中心——添加、布局选择、尺寸说明、已添加实例、独立配置。 */
+@Composable
+fun WidgetsPage(
+    hero: UiEntry?,
+    accent: Color,
+    surface: Color,
+    bg: Color,
+) {
+    val context = LocalContext.current
+    val manager = remember(context) { AppWidgetManager.getInstance(context) }
+    val provider = remember(context) { ComponentName(context, CountdownWidgetProvider::class.java) }
+    var defaultStyle by remember { mutableStateOf(WidgetConfigStore.lastUsed(context).style) }
+    var widgetTick by remember { mutableStateOf(0) }
+    val widgetIds = remember(widgetTick) { manager.getAppWidgetIds(provider) }
+    val scrollState = rememberScrollState()
+    val styles = listOf(
+        Triple(STYLE_HERO, "主题卡片", "大卡片：节日名 + 超大天数"),
+        Triple(STYLE_COMPACT, "极简", "小卡片：节日名 + 天数"),
+        Triple(STYLE_LIST, "清单", "列表：最近几个节日"),
+    )
+    fun styleLabel(s: String) = styles.firstOrNull { it.first == s }?.second ?: "主题卡片"
+    fun layoutFor(s: String) = when (s) {
+        STYLE_COMPACT -> R.layout.widget_countdown_compact
+        STYLE_LIST -> R.layout.widget_countdown_list
+        else -> R.layout.widget_countdown
+    }
+    var menuFor by remember { mutableStateOf<Int?>(null) }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        // ① 添加到桌面
+        Button(
+            onClick = {
+                if (manager.isRequestPinAppWidgetSupported) {
+                    val preview = RemoteViews(context.packageName, layoutFor(defaultStyle))
+                    manager.requestPinAppWidget(provider, preview, null)
+                    Toast.makeText(context, "已向桌面发送添加请求", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "当前桌面不支持直接添加，请到桌面长按添加小组件", Toast.LENGTH_LONG).show()
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = accent),
+            shape = RoundedCornerShape(50),
+            contentPadding = PaddingValues(vertical = 14.dp),
+        ) {
+            Icon(Icons.Filled.Widgets, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("添加到桌面", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        }
+        // ② 布局选择
+        Text("布局选择", fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+        for ((key, label, desc) in styles) {
+            val isSelected = defaultStyle == key
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = surface),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) accent else accent.border()),
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            defaultStyle = key
+                            WidgetConfigStore.saveLastUsed(context, key)
+                            Toast.makeText(context, "新组件默认样式：$label", Toast.LENGTH_SHORT).show()
+                        }
+                        .padding(16.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT, modifier = Modifier.weight(1f))
+                        if (isSelected) Icon(Icons.Filled.Check, contentDescription = "已选", tint = accent, modifier = Modifier.size(20.dp))
+                    }
+                    Text(desc, fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
+                    WidgetStylePreview(style = key, hero = hero, accent = accent, surface = surface, bg = bg)
+                }
+            }
+        }
+        // ③ 尺寸说明
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = surface),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, accent.border()),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("尺寸说明", fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                Text("小（约 2×2）：只看最近一个节日和天数", fontSize = 14.sp, color = DIM)
+                Text("中（约 4×2）：节日名 + 大天数", fontSize = 14.sp, color = DIM)
+                Text("大（约 4×3）：节日名 + 最近节日列表", fontSize = 14.sp, color = DIM)
+                Text("添加后长按小组件拖动边角可以调整大小。", fontSize = 14.sp, color = DIM)
+            }
+        }
+        // ④ 已添加的组件实例
+        Text("已添加的组件", fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+        if (widgetIds.isEmpty()) {
+            Text("还没有添加桌面组件，点上面的按钮添加一个吧。", fontSize = 14.sp, color = DIM)
+        } else {
+            for (id in widgetIds) {
+                val cfg = WidgetConfigStore.load(context, id)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = surface),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, accent.border()),
+                ) {
+                    Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("这里还没有倒计时", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
-                        Text(
-                            if (category == "我的倒计时") "还没有添加过倒计时" else "换个分类或搜索词试试",
-                            fontSize = 14.sp, color = DIM,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        if (category == "我的倒计时") {
-                            Button(
-                                onClick = onAdd,
-                                colors = ButtonDefaults.buttonColors(containerColor = accent),
+                        Column(Modifier.weight(1f)) {
+                            Text("桌面组件 #$id", fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                            Text(
+                                "样式：${styleLabel(cfg.style)}${if (cfg.targetKey.isNotBlank()) " · 已指定节日" else ""}",
+                                fontSize = 14.sp, color = DIM,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                        Box {
+                            OutlinedButton(
+                                onClick = { menuFor = id },
                                 shape = RoundedCornerShape(50),
-                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                                modifier = Modifier.padding(top = 16.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             ) {
-                                Text("添加我的倒计时", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                Text(styleLabel(cfg.style), fontSize = 14.sp, color = accent)
+                                Spacer(Modifier.width(4.dp))
+                                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                             }
-                        }
-                    }
-                }
-            } else {
-                itemsIndexed(filtered, key = { _, e -> e.key }) { index, e ->
-                    Box(Modifier.padding(top = if (index == 0) 8.dp else 0.dp)) {
-                        FestivalRow(
-                            entry = e,
-                            pinned = e.key in pins,
-                            isHero = e.key == hero?.key,
-                            screenWidthDp = screenWidthDp,
-                            pageAccent = accent,
-                            pageBg = bg,
-                            onSelect = { pickHero(e) },
-                            onTogglePin = { onTogglePin(e.key) },
-                            onEdit = if (e is UiEntry.Custom) ({ onEditCustom(e.c) }) else null,
-                            onDelete = if (e.isCustom) ({ onDeleteCustom(e) }) else null,
-                        )
-                    }
-                }
-            }
-            // (7) 已过自定义区：仅有已过项且分类为全部/我的倒计时时出现
-            if (pastCustoms.isNotEmpty() && (category == null || category == Category.CUSTOM.label)) {
-                item {
-                    Column(Modifier.fillMaxWidth().padding(top = 32.dp)) {
-                        Text("已经过啦", fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = DIM)
-                        Column(Modifier.padding(top = 4.dp).alpha(0.7f)) {
-                            for ((index, pair) in pastCustoms.withIndex()) {
-                                val (c, pastDate) = pair
-                                val daysPast = ChronoUnit.DAYS.between(pastDate, today)
-                                Row(
-                                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(c.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
-                                    Text(
-                                        "${pastDate.format(DATE_FMT)} · 已过 $daysPast 天",
-                                        fontSize = 14.sp, color = DIM,
-                                        modifier = Modifier.padding(start = 8.dp).weight(1f),
+                            DropdownMenu(
+                                expanded = menuFor == id,
+                                onDismissRequest = { menuFor = null },
+                            ) {
+                                for ((key, label, _) in styles) {
+                                    DropdownMenuItem(
+                                        text = { Text(label) },
+                                        onClick = {
+                                            menuFor = null
+                                            WidgetConfigStore.save(context, id, WidgetConfig(key, cfg.targetKey))
+                                            CountdownWidgetProvider.refreshAll(context)
+                                            widgetTick++
+                                            Toast.makeText(context, "组件 #$id 已切换为$label", Toast.LENGTH_SHORT).show()
+                                        },
                                     )
-                                    IconButton(onClick = { onEditCustom(c) }, modifier = Modifier.size(32.dp)) {
-                                        Icon(Icons.Filled.Edit, contentDescription = "编辑", tint = DIM, modifier = Modifier.size(16.dp))
-                                    }
-                                    IconButton(onClick = { onDeleteCustom(UiEntry.Custom(c, pastDate)) }, modifier = Modifier.size(32.dp)) {
-                                        Icon(Icons.Filled.Delete, contentDescription = "删除", tint = DIM, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                                if (index < pastCustoms.lastIndex) {
-                                    Box(Modifier.fillMaxWidth().height(1.dp).background(accent.border()))
                                 }
                             }
                         }
                     }
                 }
             }
-            // (8) 页脚
-            item {
-                Text(
-                    "农历节日日期按 2026–2028 年历法核对；法定假日指节日当天，具体放假与调休以当年官方安排为准。",
-                    fontSize = 12.sp, color = DIM, lineHeight = 16.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-                )
+        }
+        // ⑤ 独立配置说明
+        Text(
+            "每个桌面实例可以独立选样式，改完立即生效；删了重加的小组件会自动继承上次的样式。",
+            fontSize = 14.sp, color = DIM, lineHeight = 20.sp,
+        )
+    }
+}
+
+/** 组件页里三种布局的微型预览（Compose 手绘示意，不是真 RemoteViews）。 */
+@Composable
+fun WidgetStylePreview(style: String, hero: UiEntry?, accent: Color, surface: Color, bg: Color) {
+    val name = hero?.name ?: "冬至"
+    val days = hero?.daysFrom(LocalDate.now()) ?: 14L
+    val daysText = if (days == 0L) "就是今天" else if (days == 1L) "就是明天" else "$days 天后"
+    val previewBrush = Brush.linearGradient(0f to bg, 1f to lerp(bg, accent, 0.22f))
+    when (style) {
+        STYLE_COMPACT -> {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(72.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(previewBrush, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MotifIcon(hero?.motif ?: "snow", accent, 28.dp)
+                    Text(name, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                    Spacer(Modifier.weight(1f))
+                    Text(daysText, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = accent)
+                }
             }
+        }
+        STYLE_LIST -> {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(previewBrush, RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MotifIcon(hero?.motif ?: "snow", accent, 24.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(name, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                        Spacer(Modifier.weight(1f))
+                        Text(daysText, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = accent)
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(accent.border()))
+                    Text("最近的节日 · 再看 2 个", fontSize = 12.sp, color = DIM)
+                }
+            }
+        }
+        else -> {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(120.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(previewBrush, RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("下一个节日", fontSize = 12.sp, color = accent)
+                    Text(name, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT, modifier = Modifier.padding(top = 2.dp))
+                    Text(daysText, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = accent, modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+        }
+    }
+}
+
+/** 备份时间戳（毫秒）格式化，0 表示未知。 */
+private fun formatBackupTime(millis: Long): String {
+    if (millis <= 0L) return "未知"
+    val dt = java.time.Instant.ofEpochMilli(millis)
+        .atZone(java.time.ZoneId.systemDefault()).toLocalDateTime()
+    return dt.format(DateTimeFormatter.ofPattern("yyyy年M月d日 HH:mm", Locale.CHINA))
+}
+
+/** 我的页：分组列表——外观（主题中心）/ 准备清单 / 提醒 / 数据（云同步+备份）/ 设置。 */
+@Composable
+fun MinePage(
+    entries: List<UiEntry>,
+    hero: UiEntry?,
+    today: LocalDate,
+    store: Store,
+    accent: Color,
+    surface: Color,
+    bg: Color,
+    remind3: Boolean,
+    remind1: Boolean,
+    onToggle3: () -> Unit,
+    onToggle1: () -> Unit,
+    onAck: () -> Unit,
+    scrollState: ScrollState,
+    onOpenSync: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    val context = LocalContext.current
+    var themeOverride by remember { mutableStateOf(store.loadThemeOverride()) }
+    val themeNames = remember(entries) { entries.filter { !it.isCustom }.map { it.name }.distinct() }
+    var importCandidate by remember { mutableStateOf<JSONObject?>(null) }
+    val importSummary = remember(importCandidate) {
+        importCandidate?.let { runCatching { store.summarizeBackup(it) }.getOrNull() }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(store.exportBackup().toString().toByteArray(Charsets.UTF_8))
+                }
+                Toast.makeText(context, "备份已导出", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "导出失败", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: ""
+                val json = JSONObject(text)
+                if (json.optInt("schemaVersion", -1) != 1) {
+                    Toast.makeText(context, "恢复失败：不是有效的备份文件", Toast.LENGTH_SHORT).show()
+                } else {
+                    importCandidate = json
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "恢复失败：备份文件无效", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    // 导入预览确认框：先看备份里有什么，确认后先自动备份当前数据，再合并恢复
+    val candidate = importCandidate
+    val summary = importSummary
+    if (candidate != null && summary != null) {
+        Dialog(onDismissRequest = { importCandidate = null }) {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = surface),
+                border = BorderStroke(1.dp, accent.border()),
+            ) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("恢复备份预览", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                    Text("备份时间：${formatBackupTime(summary.exportedAt)}", fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 12.dp))
+                    Text("自定义倒计时：${summary.customs} 个", fontSize = 14.sp, color = TEXT, modifier = Modifier.padding(top = 4.dp))
+                    Text("置顶：${summary.pins} 个", fontSize = 14.sp, color = TEXT, modifier = Modifier.padding(top = 4.dp))
+                    Text("清单项：${summary.checklistItems} 个", fontSize = 14.sp, color = TEXT, modifier = Modifier.padding(top = 4.dp))
+                    Text(
+                        "恢复会合并到现有数据，不会删除你已有的倒计时、置顶和清单。恢复前会自动备份当前数据。",
+                        fontSize = 14.sp, color = DIM,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { importCandidate = null },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("取消", fontSize = 14.sp, color = DIM)
+                        }
+                        Button(
+                            onClick = {
+                                // 1) 先自动备份当前数据
+                                val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+                                val autoName = "auto-backup-$stamp.json"
+                                val dir = context.getExternalFilesDir(null)
+                                if (dir == null) {
+                                    Toast.makeText(context, "自动备份失败，恢复已取消", Toast.LENGTH_LONG).show()
+                                    return@Button
+                                }
+                                try {
+                                    java.io.File(dir, autoName).writeText(
+                                        store.exportBackup().toString(), Charsets.UTF_8,
+                                    )
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "自动备份失败，恢复已取消", Toast.LENGTH_LONG).show()
+                                    return@Button
+                                }
+                                Toast.makeText(context, "已自动备份当前数据：$autoName", Toast.LENGTH_LONG).show()
+                                // 2) 再合并恢复
+                                try {
+                                    store.importBackup(candidate)
+                                    themeOverride = store.loadThemeOverride()
+                                    onRefresh()
+                                    importCandidate = null
+                                    Toast.makeText(context, "备份已恢复（已合并）", Toast.LENGTH_SHORT).show()
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "恢复失败：备份文件无效", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = accent),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("确认恢复", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // 外观组：主题中心
+        Text("外观", fontSize = 14.sp, color = DIM)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = surface),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, accent.border()),
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                ThemeRow(
+                    name = "跟随节日",
+                    elements = "整页配色跟随最近的节日",
+                    accentHex = hero?.themeAccent ?: "#C2260F",
+                    selected = themeOverride.isBlank(),
+                    accent = accent,
+                    onClick = {
+                        store.setThemeOverride("")
+                        themeOverride = ""
+                        onRefresh()
+                        Toast.makeText(context, "已恢复跟随节日", Toast.LENGTH_SHORT).show()
+                    },
+                )
+                for (name in themeNames) {
+                    val t = themeFor(name)
+                    ThemeRow(
+                        name = name,
+                        elements = t.elements,
+                        accentHex = t.accent,
+                        selected = themeOverride == name,
+                        accent = accent,
+                        onClick = {
+                            store.setThemeOverride(name)
+                            themeOverride = name
+                            onRefresh()
+                            Toast.makeText(context, "已切换到${name}主题", Toast.LENGTH_SHORT).show()
+                        },
+                    )
+                }
+            }
+        }
+        // 准备清单组
+        Text("准备清单", fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 16.dp))
+        if (hero != null) {
+            ChecklistCard(
+                hero = hero,
+                today = today,
+                store = store,
+                accent = accent,
+                surface = surface,
+                bg = bg,
+                onRefresh = onRefresh,
+            )
+        } else {
+            Text("还没有节日", fontSize = 14.sp, color = DIM)
+        }
+        // 提醒组
+        Text("提醒", fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 16.dp))
+        if (hero != null) {
+            ReminderCard(
+                entries = entries,
+                hero = hero,
+                today = today,
+                store = store,
+                accent = accent,
+                surface = surface,
+                remind3 = remind3,
+                remind1 = remind1,
+                onToggle3 = onToggle3,
+                onToggle1 = onToggle1,
+                onAck = onAck,
+            )
+        } else {
+            Text("还没有节日", fontSize = 14.sp, color = DIM)
+        }
+        // 数据组：云同步 + 本地备份
+        Text("数据", fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 16.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = surface),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, accent.border()),
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenSync() }
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("云同步备份", fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                    Text(
+                        "把倒计时加密备份到云端，换手机也能恢复",
+                        fontSize = 14.sp, color = DIM,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = DIM, modifier = Modifier.size(20.dp))
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = surface),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, accent.border()),
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+                Text("数据备份", fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                Text(
+                    "导出成本地文件，换手机或重装后可以恢复；恢复是合并，不会删掉已有数据",
+                    fontSize = 14.sp, color = DIM,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = { exportLauncher.launch("节日倒计时备份.json") },
+                        colors = ButtonDefaults.buttonColors(containerColor = accent),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Filled.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("导出备份", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    }
+                    OutlinedButton(
+                        onClick = { importLauncher.launch(arrayOf("application/json")) },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Filled.Upload, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("恢复备份", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = accent)
+                    }
+                }
+            }
+        }
+        // 设置组
+        Text("设置", fontSize = 14.sp, color = DIM, modifier = Modifier.padding(top = 16.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = surface),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, accent.border()),
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("版本", fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+                    Text("节日倒计时 v${BuildConfig.VERSION_NAME}", fontSize = 14.sp, color = DIM)
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(accent.border()))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            CountdownWidgetProvider.refreshAll(context)
+                            Toast.makeText(context, "小组件已刷新", Toast.LENGTH_SHORT).show()
+                        }
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text("刷新桌面小组件", fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT, modifier = Modifier.weight(1f))
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = DIM, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+/** 主题中心里的一行：24dp 主色圆点 + 节日名 + 元素说明 + 选中对勾。 */
+@Composable
+fun ThemeRow(
+    name: String,
+    elements: String,
+    accentHex: String,
+    selected: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(24.dp)
+                .background(hex(accentHex), CircleShape),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = TEXT)
+            Text(
+                elements,
+                fontSize = 12.sp, color = DIM,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (selected) {
+            Icon(Icons.Filled.Check, contentDescription = "已选", tint = accent, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -956,6 +2110,7 @@ fun ChecklistCard(
 }
 
 /** 列表行：日期方块 + 图标徽章（贴在方块外角，绝不挡数字）+ 中间列 + 右侧倒计时 + 外侧按钮。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FestivalRow(
     entry: UiEntry,
@@ -969,6 +2124,8 @@ fun FestivalRow(
     onEdit: (() -> Unit)?,
     onDelete: (() -> Unit)?,
 ) {
+    val context = LocalContext.current
+    var showMenu by remember { mutableStateOf(false) }
     val ea = entry.ea()
     val days = entry.daysFrom(LocalDate.now())
     val large = screenWidthDp >= 640
@@ -999,29 +2156,34 @@ fun FestivalRow(
                         if (isHero) Modifier.border(1.5.dp, ea.copy(alpha = 0.66f), RoundedCornerShape(16.dp))
                         else Modifier,
                     )
-                    .clickable { onSelect() }
+                    .combinedClickable(
+                        onClick = { onSelect() },
+                        onLongClick = { showMenu = true },
+                    )
                     .padding(horizontal = 8.dp, vertical = 10.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    // 日期方块：48dp（大屏 56dp）、圆角 16dp、ea 11% 底
-                    Box {
+                    // 日期方块：统一 56dp、圆角 16dp、ea 11% 底；数字/月份左对齐（左边距 8dp），
+                    // 数字右缘约 x=32dp，徽章左缘 x=38dp，横向不重叠，不再被徽章盖住
+                    Box(Modifier.padding(top = 6.dp, end = 6.dp)) {
                         Column(
                             modifier = Modifier
-                                .size(if (large) 56.dp else 48.dp)
-                                .background(ea.copy(alpha = 0.11f), RoundedCornerShape(16.dp)),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                                .size(56.dp)
+                                .background(ea.copy(alpha = 0.11f), RoundedCornerShape(16.dp))
+                                .padding(start = 8.dp),
+                            horizontalAlignment = Alignment.Start,
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Text(
                                 "${entry.date.dayOfMonth}",
-                                fontSize = if (large) 24.sp else 20.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Serif,
                                 color = ea,
-                                lineHeight = if (large) 24.sp else 20.sp,
+                                lineHeight = 20.sp,
                             )
                             Text(
                                 "${entry.date.monthValue}月",
@@ -1118,9 +2280,43 @@ fun FestivalRow(
                         Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = DIM, modifier = Modifier.size(16.dp))
                     }
                 }
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(if (pinned) "取消置顶" else "置顶") },
+                        onClick = {
+                            showMenu = false
+                            onTogglePin()
+                            Toast.makeText(context, if (pinned) "已取消置顶" else "已置顶", Toast.LENGTH_SHORT).show()
+                        },
+                        leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null, tint = pageAccent) },
+                    )
+                    if (entry is UiEntry.Custom && onEdit != null) {
+                        DropdownMenuItem(
+                            text = { Text("编辑") },
+                            onClick = { showMenu = false; onEdit() },
+                            leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                        )
+                    }
+                    if (entry.isCustom && onDelete != null) {
+                        DropdownMenuItem(
+                            text = { Text("删除") },
+                            onClick = { showMenu = false; onDelete() },
+                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                        )
+                    }
+                }
             }
             // 外侧按钮：置顶（已置顶 ea 实心、否则 dim 空心），仅自定义有编辑/删除
-            IconButton(onClick = onTogglePin, modifier = Modifier.size(36.dp)) {
+            IconButton(
+                onClick = {
+                    onTogglePin()
+                    Toast.makeText(context, if (pinned) "已取消置顶" else "已置顶", Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.size(36.dp),
+            ) {
                 Icon(
                     if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
                     contentDescription = if (pinned) "取消置顶" else "置顶",

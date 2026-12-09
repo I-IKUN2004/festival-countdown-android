@@ -2169,7 +2169,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, appWidgetId: Int) {
             val today = LocalDate.now()
-            val config = WidgetConfigStore.load(context, appWidgetId)
+            val config = WidgetConfigStore.loadOrLastUsed(context, appWidgetId)
             val store = Store(context)
             val pins = store.loadPins()
             val density = context.resources.displayMetrics.density

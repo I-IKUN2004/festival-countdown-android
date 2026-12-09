@@ -84,31 +84,126 @@ class Store(context: Context) {
             .put("values", values)
     }
 
-    /** 只接受本 APP 的数据键，防止远端备份写入无关 SharedPreferences 项。 */
+    /** 备份内容摘要：导入前给用户预览确认用。 */
+    data class BackupSummary(
+        val customs: Int,
+        val pins: Int,
+        val checklistItems: Int,
+        val exportedAt: Long,
+    )
+
+    fun summarizeBackup(backup: JSONObject): BackupSummary {
+        val values = backup.optJSONObject("values") ?: JSONObject()
+        var customs = 0
+        try {
+            customs = JSONArray(values.optString("customs", "[]")).length()
+        } catch (e: Exception) {
+        }
+        val pins = values.optJSONArray("pins")?.length() ?: 0
+        var checklistItems = 0
+        val keys = values.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            when {
+                key.startsWith("checklist:") -> {
+                    checklistItems += values.optJSONArray(key)?.length() ?: 0
+                }
+                key.startsWith("extra_checklist:") -> {
+                    try {
+                        checklistItems += JSONArray(values.optString(key, "[]")).length()
+                    } catch (e: Exception) {
+                    }
+                }
+            }
+        }
+        return BackupSummary(customs, pins, checklistItems, backup.optLong("exportedAt", 0L))
+    }
+
+    /**
+     * 合并导入备份：绝不删除用户已有数据。
+     * 自定义倒计时按 id 去重追加（已有 id 不动）、置顶取并集、清单取并集、
+     * 额外清单取并集、提醒开关只补没有的键、已确认提醒取并集、主题覆盖只补没有的键。
+     */
     fun importBackup(backup: JSONObject) {
         require(backup.optInt("schemaVersion", -1) == 1) { "备份版本不受支持" }
         val values = backup.optJSONObject("values") ?: throw IllegalArgumentException("备份内容不完整")
-        val editor = prefs.edit().clear()
-        val allowed = values.keys()
-        while (allowed.hasNext()) {
-            val key = allowed.next()
-            if (key != "customs" && key != "pins" &&
-                key != "remind_3" && key != "remind_1" &&
-                !key.startsWith("checklist:") && !key.startsWith("extra_checklist:")) continue
-            val value = values.opt(key) ?: continue
-            when (value) {
-                is String -> editor.putString(key, value)
-                is Boolean -> editor.putBoolean(key, value)
-                is Int -> editor.putInt(key, value)
-                is Long -> editor.putLong(key, value)
-                is Double -> editor.putFloat(key, value.toFloat())
-                is JSONArray -> {
-                    val items = linkedSetOf<String>()
-                    for (i in 0 until value.length()) {
-                        val item = value.optString(i)
-                        if (item.isNotBlank()) items.add(item)
+        val editor = prefs.edit()
+        val keys = values.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            when {
+                key == "customs" -> {
+                    val incoming = try {
+                        JSONArray(values.optString("customs", "[]"))
+                    } catch (e: Exception) {
+                        JSONArray()
                     }
-                    editor.putStringSet(key, items)
+                    val existing = loadCustoms()
+                    val existingIds = existing.map { it.id }.toSet()
+                    val merged = existing.toMutableList()
+                    for (i in 0 until incoming.length()) {
+                        val o = incoming.optJSONObject(i) ?: continue
+                        val id = o.optLong("id", -1L)
+                        if (id == -1L || id in existingIds) continue
+                        merged += CustomCountdown(
+                            id = id,
+                            name = o.optString("name"),
+                            note = o.optString("note"),
+                            date = o.optString("date"),
+                            repeatYearly = o.optBoolean("repeatYearly", true),
+                            isLunar = o.optBoolean("isLunar", false),
+                            lunarMonth = if (o.has("lunarMonth")) o.optInt("lunarMonth") else null,
+                            lunarDay = if (o.has("lunarDay")) o.optInt("lunarDay") else null,
+                            lunarLeap = o.optBoolean("lunarLeap", false),
+                        )
+                    }
+                    saveCustoms(merged)
+                }
+                key == "pins" -> {
+                    val arr = values.optJSONArray(key) ?: continue
+                    val set = loadPins().toMutableSet()
+                    for (i in 0 until arr.length()) {
+                        val s = arr.optString(i)
+                        if (s.isNotBlank()) set.add(s)
+                    }
+                    editor.putStringSet("pins", set)
+                }
+                key.startsWith("checklist:") -> {
+                    val arr = values.optJSONArray(key) ?: continue
+                    val set = loadChecklist(key.removePrefix("checklist:")).toMutableSet()
+                    for (i in 0 until arr.length()) {
+                        val s = arr.optString(i)
+                        if (s.isNotBlank()) set.add(s)
+                    }
+                    editor.putStringSet(key, set)
+                }
+                key.startsWith("extra_checklist:") -> {
+                    val incoming = try {
+                        JSONArray(values.optString(key, "[]"))
+                    } catch (e: Exception) {
+                        JSONArray()
+                    }
+                    val subKey = key.removePrefix("extra_checklist:")
+                    val merged = (loadExtraChecklistItems(subKey) + List(incoming.length()) { incoming.optString(it) })
+                        .filter { it.isNotBlank() }.distinct()
+                    val arr = JSONArray()
+                    merged.forEach { arr.put(it) }
+                    editor.putString(key, arr.toString())
+                }
+                key == "remind_3" || key == "remind_1" -> {
+                    if (!prefs.contains(key)) editor.putBoolean(key, values.optBoolean(key, true))
+                }
+                key == "acked_reminders" -> {
+                    val arr = values.optJSONArray(key) ?: continue
+                    val set = (prefs.getStringSet("acked_reminders", emptySet()) ?: emptySet()).toMutableSet()
+                    for (i in 0 until arr.length()) {
+                        val s = arr.optString(i)
+                        if (s.isNotBlank()) set.add(s)
+                    }
+                    editor.putStringSet("acked_reminders", set)
+                }
+                key == "theme_override" -> {
+                    if (!prefs.contains(key)) editor.putString(key, values.optString(key, ""))
                 }
             }
         }
@@ -228,5 +323,12 @@ class Store(context: Context) {
         val set = (prefs.getStringSet("acked_reminders", emptySet()) ?: emptySet()).toMutableSet()
         set.add("$key|$daysBefore")
         prefs.edit().putStringSet("acked_reminders", set).apply()
+    }
+
+    // ---- 主题覆盖："" 表示跟随英雄节日，否则固定用该节日的主题 ----
+    fun loadThemeOverride(): String = prefs.getString("theme_override", "") ?: ""
+
+    fun setThemeOverride(name: String) {
+        prefs.edit().putString("theme_override", name).apply()
     }
 }
