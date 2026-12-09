@@ -456,14 +456,16 @@ fun ListScreen(
         start = Offset(0f, 0f),
         end = Offset(0f, Float.POSITIVE_INFINITY),
     )
-    val pickHero = { e: UiEntry ->
+    val pickHero: (UiEntry) -> Unit = { e ->
         onPickHero(e)
         tab = 0
         scope.launch { homeListState.animateScrollToItem(0) }
+        Unit
     }
-    val backToDefault = {
+    val backToDefault: () -> Unit = {
         onClearSelection()
         scope.launch { homeListState.animateScrollToItem(0) }
+        Unit
     }
 
     // 云同步页：自带 Scaffold + 顶栏，整页替换，返回后回到原来分页
@@ -546,7 +548,7 @@ fun ListScreen(
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = accent,
                             selectedTextColor = accent,
-                            selectedIndicatorColor = accent.copy(alpha = 0.12f),
+                            indicatorColor = accent.copy(alpha = 0.12f),
                             unselectedIconColor = DIM,
                             unselectedTextColor = DIM,
                         ),
@@ -1256,8 +1258,7 @@ fun WidgetsPage(
         Button(
             onClick = {
                 if (manager.isRequestPinAppWidgetSupported) {
-                    val preview = RemoteViews(context.packageName, layoutFor(defaultStyle))
-                    manager.requestPinAppWidget(provider, preview, null)
+                    manager.requestPinAppWidget(provider, null, null)
                     Toast.makeText(context, "已向桌面发送添加请求", Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(context, "当前桌面不支持直接添加，请到桌面长按添加小组件", Toast.LENGTH_LONG).show()
