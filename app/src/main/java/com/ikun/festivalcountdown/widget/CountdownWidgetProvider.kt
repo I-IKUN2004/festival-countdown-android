@@ -19,6 +19,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import kotlin.math.cos
 import kotlin.math.sin
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -30,7 +31,9 @@ import com.ikun.festivalcountdown.data.motifFor
 import com.ikun.festivalcountdown.data.sceneFor
 import com.ikun.festivalcountdown.data.themeFor
 import com.ikun.festivalcountdown.data.upcomingFestivals
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.time.temporal.ChronoUnit
@@ -39,6 +42,7 @@ import java.time.temporal.ChronoUnit
 class CountdownWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_WIDGET_REFRESH = "com.ikun.festivalcountdown.ACTION_WIDGET_REFRESH"
+        const val ACTION_WIDGET_TICK = "com.ikun.festivalcountdown.ACTION_WIDGET_TICK"
         private val DATE_FMT = DateTimeFormatter.ofPattern("yyyy年M月d日")
         // 空间原版：正文 #1f1b16、次要文字 #7a6f5f
         private val TEXT_COLOR = 0xFF1F1B16.toInt()
@@ -2128,6 +2132,21 @@ class CountdownWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        /**
+         * 实时秒表：桌面自带的 Chronometer，每秒自己走一格，不用唤醒 APP、不耗电。
+         * 显示“今日还剩 HH:MM:SS”，也就是到今晚 0 点还剩多久；天数仍按日期差算（和 APP/空间一致），
+         * 午夜 0 点秒表归零，0:05 的每天闹钟会把天数减一并重新对时。
+         */
+        private fun setLiveClock(views: RemoteViews, accentInt: Int) {
+            val now = LocalDateTime.now()
+            val millisLeft = Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMillis()
+            val base = SystemClock.elapsedRealtime() + millisLeft
+            views.setViewVisibility(R.id.widget_live_clock_row, View.VISIBLE)
+            views.setTextColor(R.id.widget_live_clock, accentInt)
+            views.setChronometer(R.id.widget_live_clock, base, "%s", true)
+            views.setChronometerCountDown(R.id.widget_live_clock, true)
+        }
+
         /** 填一行：28dp 圆徽章（该节日浅色 accent2）+ 16dp 白色线条图标（线宽 2.1dp）+ 名 + M月D日 + 右对齐天数。 */
         private fun fillRow(views: RemoteViews, ids: IntArray, row: Row, today: LocalDate, density: Float) {
             views.setViewVisibility(ids[0], View.VISIBLE)
@@ -2239,6 +2258,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     views.setTextColor(R.id.widget_name, DIM_COLOR)
                     views.setViewVisibility(R.id.widget_motif, View.GONE)
                     views.setViewVisibility(R.id.widget_days_block, View.GONE)
+                    views.setViewVisibility(R.id.widget_live_clock_row, View.GONE)
                     views.setTextViewText(R.id.widget_date, "添加一个节日或纪念日")
                 } else {
                     val days = ChronoUnit.DAYS.between(today, hero.date)
@@ -2254,6 +2274,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.widget_days_block, View.VISIBLE)
                     setDaysText(views, R.id.widget_days, R.id.widget_days_unit, days, accentInt)
                     views.setTextViewText(R.id.widget_date, hero.date.format(DATE_WEEK_FMT))
+                    setLiveClock(views, accentInt)
                 }
                 views.setOnClickPendingIntent(R.id.widget_root, openApp)
                 manager.updateAppWidget(appWidgetId, views)
@@ -2272,6 +2293,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                 views.setTextColor(R.id.widget_name, DIM_COLOR)
                 views.setViewVisibility(R.id.widget_motif, View.GONE)
                 views.setViewVisibility(R.id.widget_days_block, View.GONE)
+                views.setViewVisibility(R.id.widget_live_clock_row, View.GONE)
                 views.setViewVisibility(R.id.widget_date, View.GONE)
                 views.setViewVisibility(R.id.widget_section_label, View.GONE)
                 views.setViewVisibility(R.id.widget_rows, View.GONE)
@@ -2294,6 +2316,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     R.id.widget_date,
                     hero.date.format(DATE_WEEK_FMT) + if (hero.sub.isNotBlank()) " · ${hero.sub}" else "",
                 )
+                setLiveClock(views, accentInt)
                 val pinnedRows = rows.filter { it.key in pins }
                 val sectionRows = if (pinnedRows.isNotEmpty()) pinnedRows.take(4) else rows.take(3)
                 views.setViewVisibility(R.id.widget_section_label, View.VISIBLE)
@@ -2314,16 +2337,23 @@ class CountdownWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         updateWidgets(context, manager, ids)
         WidgetRefreshScheduler.scheduleDaily(context)
+        WidgetRefreshScheduler.schedulePeriodic(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
+            ACTION_WIDGET_TICK -> {
+                refreshAll(context)
+                WidgetRefreshScheduler.schedulePeriodic(context)
+            }
             ACTION_WIDGET_REFRESH,
             Intent.ACTION_DATE_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED -> {
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_TIME_CHANGED -> {
                 refreshAll(context)
                 WidgetRefreshScheduler.scheduleDaily(context)
+                WidgetRefreshScheduler.schedulePeriodic(context)
             }
         }
     }
@@ -2335,5 +2365,6 @@ class CountdownWidgetProvider : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         WidgetRefreshScheduler.scheduleDaily(context)
+        WidgetRefreshScheduler.schedulePeriodic(context)
     }
 }

@@ -93,11 +93,38 @@
             android:textColor="#7A6F5F"
             android:textSize="16sp" />
 
+        <!-- 实时秒表：桌面自带的 Chronometer，每秒自己走一格，不用唤醒 APP、不耗电。
+             显示“今日还剩 HH:MM:SS”，也就是到今晚 0 点还剩多久；天数仍按日期差算（和 APP/空间一致）。 -->
+        <LinearLayout
+            android:id="@+id/widget_live_clock_row"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="今日还剩"
+                android:textColor="#7A6F5F"
+                android:textSize="14sp" />
+
+            <Chronometer
+                android:id="@+id/widget_live_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:textColor="#256D94"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <TextView
             android:id="@+id/widget_section_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="10dp"
             android:text="置顶的节日"
             android:textColor="#7A6F5F"
             android:textSize="14sp"

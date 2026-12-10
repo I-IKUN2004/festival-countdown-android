@@ -75,6 +75,32 @@
                 android:text="2026年12月22日 周二"
                 android:textColor="#7A6F5F"
                 android:textSize="16sp" />
+
+            <!-- 实时秒表：桌面自带的 Chronometer，每秒自己走一格，不用唤醒 APP、不耗电。 -->
+            <LinearLayout
+                android:id="@+id/widget_live_clock_row"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="今日还剩"
+                    android:textColor="#7A6F5F"
+                    android:textSize="14sp" />
+
+                <Chronometer
+                    android:id="@+id/widget_live_clock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:textColor="#256D94"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout

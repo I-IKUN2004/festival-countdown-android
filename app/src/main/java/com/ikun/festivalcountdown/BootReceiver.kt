@@ -13,6 +13,7 @@ import com.ikun.festivalcountdown.widget.WidgetRefreshScheduler
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         WidgetRefreshScheduler.scheduleDaily(context)
+        WidgetRefreshScheduler.schedulePeriodic(context)
         ReminderReceiver.scheduleAll(context)
         CountdownWidgetProvider.refreshAll(context)
     }
