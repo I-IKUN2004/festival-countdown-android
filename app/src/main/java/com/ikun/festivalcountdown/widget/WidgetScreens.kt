@@ -53,10 +53,10 @@ private data class WidgetStyleOption(
 )
 
 private val styleOptions = listOf(
-    WidgetStyleOption(STYLE_HERO, "主题倒计时", "大卡片展示节日主题、日期、剩余天数和实时时分秒", "圣诞节     17 天后 · 今日还剩 10:23:45"),
-    WidgetStyleOption(STYLE_COMPACT, "极简倒计时", "横向布局，带实时时分秒，适合放在桌面窄位置", "圣诞节     17 · 今日还剩 10:23:45"),
+    WidgetStyleOption(STYLE_HERO, "主题倒计时", "大卡片展示节日主题、日期、剩余天数和实时时分秒", "圣诞节     17 天后 · 还有 17 天 10:23:45"),
+    WidgetStyleOption(STYLE_COMPACT, "极简倒计时", "横向布局，带实时时分秒，适合放在桌面窄位置", "圣诞节     17 · 还有 17 天 10:23:45"),
     WidgetStyleOption(STYLE_LIST, "节日清单", "同时显示最近的 4 个节日或置顶事件", "春节 · 60天后   元宵 · 75天后"),
-    WidgetStyleOption(STYLE_SPECIFIC, "指定倒计时", "固定显示你选中的生日、纪念日或节日", "纪念日     32 天后 · 今日还剩 10:23:45"),
+    WidgetStyleOption(STYLE_SPECIFIC, "指定倒计时", "固定显示你选中的生日、纪念日或节日", "纪念日     32 天后 · 还有 32 天 10:23:45"),
 )
 
 private fun widgetTargets(context: Context): List<WidgetTarget> {

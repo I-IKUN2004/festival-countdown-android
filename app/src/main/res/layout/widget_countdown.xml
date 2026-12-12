@@ -93,8 +93,9 @@
             android:textColor="#7A6F5F"
             android:textSize="16sp" />
 
-        <!-- 实时秒表：桌面自带的 Chronometer，每秒自己走一格，不用唤醒 APP、不耗电。
-             显示“今日还剩 HH:MM:SS”，也就是到今晚 0 点还剩多久；天数仍按日期差算（和 APP/空间一致）。 -->
+        <!-- 实时倒计时一行：天数 + 时分秒（“还有 10 天 15:07:xx”）。
+             时分秒是桌面自带的 Chronometer，每秒自己走一格，不用唤醒 APP、不耗电；
+             它走到今晚 0 点归零，午夜刷新时天数减一、时分秒重新对时。天数按日期差算（和 APP/空间一致）。 -->
         <LinearLayout
             android:id="@+id/widget_live_clock_row"
             android:layout_width="wrap_content"
@@ -104,9 +105,10 @@
             android:orientation="horizontal">
 
             <TextView
+                android:id="@+id/widget_live_clock_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="今日还剩"
+                android:text="还有 10 天"
                 android:textColor="#7A6F5F"
                 android:textSize="14sp" />
 

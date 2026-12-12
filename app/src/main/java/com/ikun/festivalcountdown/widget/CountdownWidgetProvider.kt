@@ -2133,15 +2133,20 @@ class CountdownWidgetProvider : AppWidgetProvider() {
         }
 
         /**
-         * 实时秒表：桌面自带的 Chronometer，每秒自己走一格，不用唤醒 APP、不耗电。
-         * 显示“今日还剩 HH:MM:SS”，也就是到今晚 0 点还剩多久；天数仍按日期差算（和 APP/空间一致），
-         * 午夜 0 点秒表归零，0:05 的每天闹钟会把天数减一并重新对时。
+         * 实时倒计时一行：天数 + 时分秒（“还有 10 天 15:07:xx”）。
+         * 时分秒是桌面自带的 Chronometer，每秒自己走一格，不用唤醒 APP、不耗电；
+         * 它走到今晚 0 点归零，午夜 0:00:30 的每天闹钟刷新时天数减一、时分秒重新对时。
+         * 天数按日期差算（和 APP 列表/空间一致）；就是今天时显示“今天还剩 HH:MM:SS”。
          */
-        private fun setLiveClock(views: RemoteViews, accentInt: Int) {
+        private fun setLiveClock(views: RemoteViews, accentInt: Int, days: Long) {
             val now = LocalDateTime.now()
             val millisLeft = Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMillis()
             val base = SystemClock.elapsedRealtime() + millisLeft
             views.setViewVisibility(R.id.widget_live_clock_row, View.VISIBLE)
+            views.setTextViewText(
+                R.id.widget_live_clock_label,
+                if (days <= 0L) "今天还剩" else "还有 $days 天",
+            )
             views.setTextColor(R.id.widget_live_clock, accentInt)
             views.setChronometer(R.id.widget_live_clock, base, "%s", true)
             views.setChronometerCountDown(R.id.widget_live_clock, true)
@@ -2274,7 +2279,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.widget_days_block, View.VISIBLE)
                     setDaysText(views, R.id.widget_days, R.id.widget_days_unit, days, accentInt)
                     views.setTextViewText(R.id.widget_date, hero.date.format(DATE_WEEK_FMT))
-                    setLiveClock(views, accentInt)
+                    setLiveClock(views, accentInt, days)
                 }
                 views.setOnClickPendingIntent(R.id.widget_root, openApp)
                 manager.updateAppWidget(appWidgetId, views)
@@ -2316,7 +2321,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     R.id.widget_date,
                     hero.date.format(DATE_WEEK_FMT) + if (hero.sub.isNotBlank()) " · ${hero.sub}" else "",
                 )
-                setLiveClock(views, accentInt)
+                setLiveClock(views, accentInt, days)
                 val pinnedRows = rows.filter { it.key in pins }
                 val sectionRows = if (pinnedRows.isNotEmpty()) pinnedRows.take(4) else rows.take(3)
                 views.setViewVisibility(R.id.widget_section_label, View.VISIBLE)
