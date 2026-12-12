@@ -144,6 +144,7 @@ import com.ikun.festivalcountdown.data.sceneFor
 import com.ikun.festivalcountdown.data.themeFor
 import com.ikun.festivalcountdown.data.upcomingFestivals
 import com.ikun.festivalcountdown.widget.CountdownWidgetProvider
+import com.ikun.festivalcountdown.widget.WidgetRefreshScheduler
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.widget.RemoteViews
@@ -295,6 +296,9 @@ class MainActivity : ComponentActivity() {
         ReminderReceiver.ensureChannel(this)
         ReminderReceiver.scheduleAll(this)
         CountdownWidgetProvider.refreshAll(this)
+        // 每次打开都把组件的午夜/30 分钟刷新闹钟重新定一遍，防闹钟被系统清掉后组件走成负数
+        WidgetRefreshScheduler.scheduleDaily(this)
+        WidgetRefreshScheduler.schedulePeriodic(this)
         setContent { MaterialTheme { FestivalApp() } }
     }
 }
